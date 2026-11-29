@@ -1,0 +1,5 @@
+name = "amep-continuity"
+defaultTargets = ["AmepContinuity"]
+
+[[lean_lib]]
+name = "AmepContinuity"

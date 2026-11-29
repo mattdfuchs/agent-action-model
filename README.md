@@ -1,0 +1,82 @@
+# AMEP delegation continuity: a worked example in Lean
+
+A hiring manager H's agent A delegates the scheduling of one interview to agent
+B. B chooses an interviewer from the requisition's panel, offers the candidate
+slots, and books the meeting.
+
+This builds on the delegation-continuity use case in AMEP
+(`interop/w3c-agent-identity/delegation-continuity/USE-CASE.md` in
+[stafordtituss/amep](https://github.com/stafordtituss/amep)). The aim is a model
+that translates directly to AMEP and ARIA, and that constrains the agents so they
+cannot substitute anything outside the intent:
+- the wrong candidate;
+- an interviewer not on the panel, or an executive;
+- a slot outside the window, or one the interviewer is not free for;
+- a message to anyone but the intended recipient, or carrying data they may not
+  have.
+
+It is a minimal example, not a hiring application.
+
+## Two layers
+
+- **The configuration is a type.** A delegation is a value of
+  `Delegation parent` only if it narrows its parent, and a tool is `Usable` under
+  a grant only if its contract fits. A delegation that widens the ceiling, adds a
+  flow or widens a view, and a tool that can delete or that hands data back to
+  the agent, do not compile.
+- **Each act is a decidable goal.** At run time each of B's acts is checked
+  against the signed facts it cites: from the right source, at exactly the right
+  path, and fresh.
+
+The correct run, and every substitution (each refused), are decided when the
+library builds.
+
+## Layout
+
+- `AmepContinuity/`
+  - `Val.lean`: the world as a JSON-like tree, and the encoding of nodes.
+  - `Ontology.lean`: ids, the node types, `World`, the schema as data
+    (`fields`, `typeAt`, `providerAt`, `coveredBy`).
+  - `Signed.lean`: `Signed α` (a fact, as a system of record signs it),
+    `WellPlaced`, `World.resolve`, `Honest`.
+  - `Intent.lean`: `Task`; AMEP `Claims` with views; `Narrows` and `Delegation`;
+    `mandate` and `delegation`; the flows; `InterviewSpec`; the typed messages.
+  - `Acts.lean`: roles as predicates (`Role.Holds`, `Bound`); tool contracts
+    (`Contract`, `CallOk`, `Conforms`); one goal per act: `CanSetInterviewer`,
+    `CanRead` (owned, or through views), `CanOffer`, `CanBook`, and the
+    interviewer's `CanOpenResume`.
+  - `UseCase.lean`: parties, the flow, a concrete world, the correct run, and the
+    substitutions.
+- `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
+  extensions (X1–X18), and the ARIA side.
+- `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.
+
+## Building
+
+With [elan](https://github.com/leanprover/elan) installed:
+
+```sh
+lake build
+```
+
+The toolchain is pinned in `lean-toolchain`. There are no dependencies beyond
+Lean's core library. A successful build means every `#guard` held and every
+`#check_failure` failed.
+
+To read the Lean as Markdown:
+
+```sh
+python3 -I tools/lean2md.py
+```
+
+and open `doc/README.md`.
+
+## What is assumed
+
+- `Honest`: a fresh, well-placed fact signed by a system of record is true.
+- `SigOk`: signatures are not checked. The goals check a fact's issuer, path,
+  type and freshness.
+- `Conforms`: a tool behaves to its contract. This is checked after the call,
+  against the effect receipt.
+- The chain layer is not modelled: signatures on mandates and delegations, who
+  may sign what, and the binding of keys to parties (X14–X18 in `aria-amep.md`).
