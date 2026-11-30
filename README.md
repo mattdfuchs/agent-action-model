@@ -17,6 +17,44 @@ cannot substitute anything outside the intent:
 
 It is a minimal example, not a hiring application.
 
+This is an independent project. It is not the official AMEP repository and is
+not endorsed by AMEP's author. The extensions (X1–X19) are proposals; they are
+not part of AMEP. AMEP™ is a trademark of Staford Titus Selvaraj.
+
+## Relation to the delegation-continuity use case
+
+The scenario is the one in AMEP's `USE-CASE.md`: the HR lead H authorizes the
+hiring agent A, A hands interview scheduling to the scheduling agent B, and B
+writes to the company calendar T, for req-1042. The mandate is valid until
+t=100 and the delegation until t=90. H's exclusion of executives (in the use
+case, a deny on executive calendars) becomes a condition on B's acts: the
+interviewer must not be an executive, as the HRIS attests. This example extends it: B chooses an interviewer from the panel,
+offers the candidate slots through an emailer, and books the meeting; and the
+candidate's and interviewer's personal data enter the picture.
+
+The use case's five questions, and where each is answered here:
+
+| Question | Here |
+|---|---|
+| 1. Whose authority is B exercising? | The chain m-1 → d-1, which names B as its `delegate` (`aria-amep.md` §5). Who may sign a delegation, and the actor's own signature, are proposed as X16 and X17; they are written out, not modelled in the Lean. |
+| 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): actions, resources, flows, views, ceiling, expiry, depth. The executive deny is checked on every act that names an interviewer (`CanSetInterviewer`, `CanBook`). |
+| 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller). Who may sign is X16 (written out only). |
+| 4. Did the effective scope grow along the chain? | `Narrows`, checked when the configuration is written: a widening delegation does not compile (`UseCase.lean`). `Doable.lean` adds the converse: a delegation can narrow correctly and still permit nothing. |
+| 5. Had anything upstream been revoked when B acted? | **Not modelled.** Signed facts are trusted until they expire; revocation is left as a further extension (`aria-amep.md` §1). |
+
+The use case's open questions:
+
+| Open question | Here |
+|---|---|
+| 1. Binding a delegation to the delegate's DID | d-1 names its `delegate` (required by X16), and the invocation carries the actor's own signature (X17). The ARIA sub-agent credential points at d-1's claims (`aria-amep.md` §4.2). |
+| 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`); revocation status is not modelled. |
+| 4. Scope granularity below ARIA's three segments | Resources are full paths (X2) covering one interview, and reaching other people's records only through declared views (X9). |
+
+The AMEP side is written against `spec/amep-v0.2.md` at stafordtituss/amep
+@031945b. AMEP's `main` has since added v0.3 material (`grants`, `audiences`,
+`limits`, purpose at the effect, CallStatement, key operators); the extensions
+have not yet been rechecked against it.
+
 ## Two layers
 
 - **The configuration is a type.** A delegation is a value of
@@ -88,3 +126,9 @@ and open `doc/README.md`.
   against the effect receipt.
 - The chain layer is not modelled: signatures on mandates and delegations, who
   may sign what, and the binding of keys to parties (X14–X18 in `aria-amep.md`).
+
+## License
+
+Copyright 2026 Matthew Fuchs. Licensed under the Apache License, Version 2.0
+(`LICENSE`). Material quoted from AMEP is from stafordtituss/amep, under its own
+licenses.
