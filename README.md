@@ -31,6 +31,11 @@ It is a minimal example, not a hiring application.
 The correct run, and every substitution (each refused), are decided when the
 library builds.
 
+The type checks safety only: that a delegation permits nothing outside its
+mandate. A delegation that permits nothing at all passes it too. So doability is
+checked separately: there must be a run, in the world, whose every act passes
+(`Doable.lean`).
+
 ## Layout
 
 - `AmepContinuity/`
@@ -47,8 +52,11 @@ library builds.
     interviewer's `CanOpenResume`.
   - `UseCase.lean`: parties, the flow, a concrete world, the correct run, and the
     substitutions.
+  - `Doable.lean`: safe is not enough. A delegation that narrows the mandate and
+    covers nothing (`dPaths`) is refused every act, in every world; the real d-1
+    is `Doable` in the concrete world, with the correct run as the witness.
 - `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
-  extensions (X1–X18), and the ARIA side.
+  extensions (X1–X19), and the ARIA side.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.
 
 ## Building

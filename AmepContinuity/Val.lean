@@ -21,7 +21,33 @@ inductive Val
   | bool (b : Bool)
   | obj (fields : List (String × Val))
   | arr (elems : List Val)
-deriving Repr, BEq, Inhabited
+deriving Repr, Inhabited
+
+/-! Structural equality, written out rather than derived: a derived `BEq` on a
+nested inductive is `partial`, so the kernel cannot evaluate it, and
+`Doable.d1_doable` decides by kernel reduction that the world agrees with the
+facts the run cites. -/
+
+mutual
+def Val.beq : Val → Val → Bool
+  | .null, .null => true
+  | .str a, .str b => a == b
+  | .num a, .num b => a == b
+  | .bool a, .bool b => a == b
+  | .obj a, .obj b => Val.beqFields a b
+  | .arr a, .arr b => Val.beqList a b
+  | _, _ => false
+def Val.beqFields : List (String × Val) → List (String × Val) → Bool
+  | [], [] => true
+  | (k, v) :: as, (k', v') :: bs => k == k' && Val.beq v v' && Val.beqFields as bs
+  | _, _ => false
+def Val.beqList : List Val → List Val → Bool
+  | [], [] => true
+  | v :: as, v' :: bs => Val.beq v v' && Val.beqList as bs
+  | _, _ => false
+end
+
+instance : BEq Val := ⟨Val.beq⟩
 
 /-- Look up a field of an object. -/
 def Val.field? (fs : List (String × Val)) (k : String) : Option Val :=
