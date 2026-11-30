@@ -1,4 +1,4 @@
-import AmepContinuity.Val
+import AgentActivity.Val
 
 set_option linter.unusedSimpArgs false
 
@@ -67,7 +67,7 @@ schema. Narrowing to one object is left to receiver policy (AMEP's `USE-CASE.md`
 open question 4). Here the precision comes from the AMEP claims and the signed facts.
 -/
 
-namespace AmepContinuity
+namespace AgentActivity
 
 /-! ## Names -/
 
@@ -344,4 +344,4 @@ def iv  := "ats:interview/i-354"
 #guard !coveredBy ["hris:employee/v-345"] ["hris:employee/v-345", "person", "name"]
 end
 
-end AmepContinuity
+end AgentActivity

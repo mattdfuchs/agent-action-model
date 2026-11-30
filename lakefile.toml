@@ -1,5 +1,5 @@
-name = "amep-continuity"
-defaultTargets = ["AmepContinuity"]
+name = "agent-action-model"
+defaultTargets = ["AgentActivity"]
 
 [[lean_lib]]
-name = "AmepContinuity"
+name = "AgentActivity"

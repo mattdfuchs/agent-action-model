@@ -12,7 +12,7 @@ Both sides of every comparison come from this one encoding, so plain structural
 equality is the right test.
 -/
 
-namespace AmepContinuity
+namespace AgentActivity
 
 inductive Val
   | null
@@ -65,4 +65,4 @@ instance : ToVal Bool := ⟨.bool⟩
 instance [ToVal α] : ToVal (List α) := ⟨fun xs => .arr (xs.map toVal)⟩
 instance [ToVal α] : ToVal (Option α) := ⟨fun | none => .null | some x => toVal x⟩
 
-end AmepContinuity
+end AgentActivity

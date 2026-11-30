@@ -1,4 +1,4 @@
-import AmepContinuity.Intent
+import AgentActivity.Intent
 
 set_option linter.unusedSimpArgs false
 
@@ -51,7 +51,7 @@ In AMEP the views and the typing are claims of the delegation:
 ```
 -/
 
-namespace AmepContinuity
+namespace AgentActivity
 
 /-- The delegation's claims, as B presents them. -/
 abbrev Grant := Claims
@@ -509,4 +509,4 @@ def CanOpenResume (i : OpenResumeInput) : Prop :=
 instance (i : OpenResumeInput) : Decidable (CanOpenResume i) := by
   unfold CanOpenResume; exact inferInstance
 
-end AmepContinuity
+end AgentActivity

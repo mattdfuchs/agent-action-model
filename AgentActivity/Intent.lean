@@ -1,4 +1,4 @@
-import AmepContinuity.Signed
+import AgentActivity.Signed
 
 set_option linter.unusedSimpArgs false
 
@@ -76,7 +76,7 @@ resource prefix covers it.
   counterpart.
 -/
 
-namespace AmepContinuity
+namespace AgentActivity
 
 /-! ## The task -/
 
@@ -427,4 +427,4 @@ deriving Repr, BEq
 def InterviewSpec.toBooking {w t r a} (s : InterviewSpec w t r a) : Booking :=
   ⟨s.node.val.id, a.val.candidate, s.interviewer.val, s.slot.val⟩
 
-end AmepContinuity
+end AgentActivity

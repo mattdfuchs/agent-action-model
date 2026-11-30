@@ -1,4 +1,4 @@
-import AmepContinuity.Ontology
+import AgentActivity.Ontology
 
 set_option linter.unusedSimpArgs false
 
@@ -54,7 +54,7 @@ A fact is a VC 2.0 credential (the AMEP wrapper profile, `eddsa-jcs-2022`, or AR
 The status extension would add `credentialStatus` (Bitstring Status List, ARIA §7).
 -/
 
-namespace AmepContinuity
+namespace AgentActivity
 
 abbrev Path := List String
 
@@ -139,4 +139,4 @@ def Honest (w : World) : Prop :=
   ∀ (α : Type) [ToVal α] (c : Signed α) (now : Time),
     c.WellPlaced → c.Fresh now → SigOk c → w.resolve c.path = some (toVal c.value)
 
-end AmepContinuity
+end AgentActivity

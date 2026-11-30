@@ -1,4 +1,4 @@
-# AMEP delegation continuity: a worked example in Lean
+# Agent action model: delegation continuity, worked in Lean
 
 A hiring manager H's agent A delegates the scheduling of one interview to agent
 B. B chooses an interviewer from the requisition's panel, offers the candidate
@@ -76,7 +76,7 @@ checked separately: there must be a run, in the world, whose every act passes
 
 ## Layout
 
-- `AmepContinuity/`
+- `AgentActivity/`
   - `Val.lean`: the world as a JSON-like tree, and the encoding of nodes.
   - `Ontology.lean`: ids, the node types, `World`, the schema as data
     (`fields`, `typeAt`, `providerAt`, `coveredBy`).

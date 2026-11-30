@@ -1,4 +1,4 @@
-import AmepContinuity.Acts
+import AgentActivity.Acts
 
 set_option linter.unusedSimpArgs false
 
@@ -43,9 +43,9 @@ set_option linter.unusedSimpArgs false
     under v-345's own authority. B never reads it.
 -/
 
-namespace AmepContinuity.UseCase
+namespace AgentActivity.UseCase
 
-open AmepContinuity
+open AgentActivity
 
 /-! ## The world -/
 
@@ -499,4 +499,4 @@ def ivUnbound : InterviewNode := ⟨i354, none, none⟩
 #check_failure (fun (b : Bound tgt 1500 .interviewer) =>
   sendTo .interviewer b [nameToCandidate] (by decide))
 
-end AmepContinuity.UseCase
+end AgentActivity.UseCase

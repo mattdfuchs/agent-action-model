@@ -1,4 +1,4 @@
-import AmepContinuity.UseCase
+import AgentActivity.UseCase
 
 set_option linter.unusedSimpArgs false
 
@@ -33,9 +33,9 @@ world) and still undoable in this one, for example when no panel member is free
 in the window. `dPaths` is undoable in every world.
 -/
 
-namespace AmepContinuity.UseCase
+namespace AgentActivity.UseCase
 
-open AmepContinuity
+open AgentActivity
 
 /-! ## A resource that crosses a reference covers nothing -/
 
@@ -162,4 +162,4 @@ theorem dPaths_safe_and_empty :
 #guard !decide (CanOffer { step7 with grant := dPaths })
 #guard !decide (CanBook { step10 with grant := dPaths })
 
-end AmepContinuity.UseCase
+end AgentActivity.UseCase

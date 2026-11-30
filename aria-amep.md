@@ -1,8 +1,8 @@
 # AMEP delegation continuity, written out in AMEP and ARIA
 
-This is the use case modelled in `AmepContinuity/` (Lean), written out as the
+This is the use case modelled in `AgentActivity/` (Lean), written out as the
 artifacts each party would produce: AMEP v0.2 objects with our proposed extensions,
-and the ARIA 1.0 side. The values are those of `AmepContinuity/UseCase.lean`.
+and the ARIA 1.0 side. The values are those of `AgentActivity/UseCase.lean`.
 
 - This is not the official AMEP specification; the extensions are proposals.
 - AMEP field names are v0.2's (`spec/amep-v0.2.md` at stafordtituss/amep @031945b).
@@ -685,7 +685,7 @@ first two are now in the Lean (`Acts.lean`, `Intent.lean`) and checked in
 
 ## 9. Lean ↔ AMEP ↔ ARIA
 
-| Lean (`AmepContinuity/`) | AMEP v0.2 + extensions | ARIA 1.0 |
+| Lean (`AgentActivity/`) | AMEP v0.2 + extensions | ARIA 1.0 |
 |---|---|---|
 | `Person`, `Employee`, … (ids) | resource path segments (X2) | DIDs for agents only |
 | `fields`, `typeAt`, `coveredBy` | schema registry (X1), `**` (X2) | — |
