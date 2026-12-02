@@ -20,48 +20,17 @@ intent is. The LLM cannot substitute anything outside them:
 - every message's recipient is derived from the record, and what it may contain
   is fixed by its type: the interviewer gets a link, never the candidate's data.
 
-## AMEP: the mandate (signed by issuer-1, confirmed by H)
+## AMEP
 
-```json
-{ "id": "m-1", "kind": "mandate",
-  "principal": "hris:person/H", "subject_agent": "did:aria:acme.example:recruiting-agent",
-  "claims": {
-    "actions":   ["ats.read", "ats.interview.create", "ats.interview.write",
-                  "calendar.read", "hris.read", "communication.send_to_subject", "calendar.book"],
-    "resources": ["ats:requisition/req-1042/**"],
-    "data":      ["pii(candidate)->candidate", "name(interviewer)->candidate",
-                  "ref:resume(candidate)->interviewer"],
-    "ceiling": "external_send", "nbf": 0, "exp": 100, "depth": 1 } }
-```
+The mandate m-1 and the delegation d-1 are written out in full in `aria-amep.md`
+§5, with the proposed extensions marked: resources as paths (X2), flows (X6), the
+task (X7), views and typing (X9). `mandate` and `delegation` below are the same
+claims as Lean values.
 
-- `**` with the edge-kind meaning of `Ontology.coveredBy` (proposed).
-- The flows are proposed (EXT X6): `<class>(<subject>)-><recipient>`, with subject
-  and recipient as roles resolved through the record. The interviewer gets only a
-  reference to the résumé, opened under their own authority. v0.2's grammar is
-  `^[a-z_]+->[a-z_]+$`, with no `pii` class, and `self` is undefined.
-- The task's window and length have no AMEP field. They would go in `purpose` as a
-  token, or in a profile field.
-
-## AMEP: the delegation (signed by H; H's key must hold the issuer role, §12.5)
-
-```json
-{ "id": "d-1", "kind": "delegation", "parent": "m-1",
-  "claims": {
-    "actions":   ["ats.read", "ats.interview.write", "calendar.read", "hris.read",
-                  "communication.send_to_subject", "calendar.book"],
-    "resources": ["ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/**",
-                  "ats:requisition/req-1042/applications/ats:application/a-778/candidate",
-                  "ats:requisition/req-1042/panel"],
-    "data":      ["pii(candidate)->candidate", "name(interviewer)->candidate",
-                  "ref:resume(candidate)->interviewer"],
-    "ceiling": "external_send", "exp": 90, "depth": 0 } }
-```
-
-Both also carry the task's views and typings (EXT X9, below): `interviewer` as
-`Employee|{calendar : FreeBusy|{free}}`, `candidate` as `Person|{name}`.
-
-I1 checks the child against the parent (`Claims.Narrows`): every child grant has a parent grant with the same action whose
-resource prefix covers it.
+I1 checks the child against the parent (`Claims.Narrows`): every action and flow
+of the child is the parent's; every resource lies under a parent resource through
+owned edges; every reference the child types, the parent types, with a view the
+child's is a sub-view of; and the ceiling, the expiry and the depth do not grow.
 
 ## ARIA
 
@@ -69,8 +38,8 @@ resource prefix covers it.
   its requests (RFC 9421). This is the holder binding AMEP leaves to the carrier
   (AMEP's `USE-CASE.md`, open question 1).
 - Delegation is ARIA 1.0 §6: every hop is signed by the delegator, scope can only
-  narrow, `delegationDepth` decreases. B's scopes would be `ats:interview:write`,
-  `calendar:freebusy:read`, `communication:candidate:send` and
+  narrow, `delegationDepth` decreases. B's scopes would be `ats:requisition:read` (for the panel),
+  `ats:interview:write`, `calendar:freebusy:read`, `communication:candidate:send` and
   `calendar:interview:book`. They cannot name i-354.
 - `hitlRequired` (§6) corresponds to an AMEP approval bound to the effect digest.
   This example has no human approval step: q's choice of slot (steps 7–9) comes

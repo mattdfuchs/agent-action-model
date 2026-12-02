@@ -18,7 +18,7 @@ cannot substitute anything outside the intent:
 It is a minimal example, not a hiring application.
 
 This is an independent project. It is not the official AMEP repository and is
-not endorsed by AMEP's author. The extensions (X1–X18) are proposals; they are
+not endorsed by AMEP's author. The extensions (X1–X19) are proposals; they are
 not part of AMEP. AMEP™ is a trademark of Staford Titus Selvaraj.
 
 ## Relation to the delegation-continuity use case
@@ -53,9 +53,10 @@ The use case's open questions:
 | 4. Scope granularity below ARIA's three segments | Resources are full paths (X2) covering one interview, and reaching other people's records only through declared views (X9). |
 
 The AMEP side is written against `spec/amep-v0.2.md` at stafordtituss/amep
-@031945b. AMEP's `main` has since added v0.3 material (`grants`, `audiences`,
-`limits`, purpose at the effect, CallStatement, key operators); the extensions
-have not yet been rechecked against it.
+@031945b. AMEP has since released 0.3.5, with v0.3 material (`grants`,
+`audiences`, `limits`, purpose at the effect, CallStatement, key operators).
+Neither the model nor the extensions (X1–X19) has been rechecked against it
+yet.
 
 ## Two layers
 
@@ -93,10 +94,13 @@ checked separately: there must be a run, in the world, whose every act passes
   - `UseCase.lean`: parties, the flow, a concrete world, the correct run, and the
     substitutions.
   - `Doable.lean`: safe is not enough. A delegation that narrows the mandate and
-    covers nothing (`dPaths`) is refused every act, in every world; the real d-1
-    is `Doable` in the concrete world, with the correct run as the witness.
+    covers nothing (`dPaths`) is refused every act, in every world. The real d-1
+    is `Doable` in the concrete world, with the correct run as the witness: every
+    act passes, and every fact an act relies on is one B could read under d-1
+    (`Run.Obtained`). d-1 without `ats.read` passes every act and fails the
+    second half.
 - `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
-  extensions (X1–X18), and the ARIA side.
+  extensions (X1–X19), and the ARIA side.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.
 
 ## Building
@@ -126,6 +130,12 @@ and open `doc/README.md`.
   type and freshness.
 - `Conforms`: a tool behaves to its contract. This is checked after the call,
   against the effect receipt.
+- Tools read what they release under their own access. T looks up the
+  interviewer's name at the HRIS to build the candidate's invitation; B causes
+  that flow without holding the name, and T's receipt cites the facts it used.
+- Instructions in H's prompt that are not authority ("shortlisted", "not an
+  executive") are not enforced. The agent that makes the choice applies them,
+  and the record shows what it read before acting (`aria-amep.md` §5).
 - The chain layer is not modelled: signatures on mandates and delegations, who
   may sign what, and the binding of keys to parties (X13–X17 in `aria-amep.md`).
 
