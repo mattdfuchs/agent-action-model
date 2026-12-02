@@ -18,7 +18,7 @@ cannot substitute anything outside the intent:
 It is a minimal example, not a hiring application.
 
 This is an independent project. It is not the official AMEP repository and is
-not endorsed by AMEP's author. The extensions (X1–X19) are proposals; they are
+not endorsed by AMEP's author. The extensions (X1–X18) are proposals; they are
 not part of AMEP. AMEP™ is a trademark of Staford Titus Selvaraj.
 
 ## Relation to the delegation-continuity use case
@@ -36,9 +36,9 @@ The use case's five questions, and where each is answered here:
 
 | Question | Here |
 |---|---|
-| 1. Whose authority is B exercising? | The chain m-1 → d-1, which names B as its `delegate` (`aria-amep.md` §5). Who may sign a delegation, and the actor's own signature, are proposed as X16 and X17; they are written out, not modelled in the Lean. |
-| 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): actions, resources, flows, views, ceiling, expiry, depth. The executive deny is checked on every act that names an interviewer (`CanSetInterviewer`, `CanBook`). |
-| 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller). Who may sign is X16 (written out only). |
+| 1. Whose authority is B exercising? | The chain m-1 → d-1, which names B as its `delegate` (`aria-amep.md` §5). Who may sign a delegation, and the actor's own signature, are proposed as X15 and X16; they are written out, not modelled in the Lean. |
+| 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): actions, resources, flows, views, ceiling, expiry, depth. The executive deny is checked on every act that names an interviewer (`CanSetInterviewer`, `CanBook`). A general form of the deny, as a path to a condition, is proposed as X10 (not modelled). |
+| 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller). Who may sign is X15 (written out only). |
 | 4. Did the effective scope grow along the chain? | `Narrows`, checked when the configuration is written: a widening delegation does not compile (`UseCase.lean`). `Doable.lean` adds the converse: a delegation can narrow correctly and still permit nothing. |
 | 5. Had anything upstream been revoked when B acted? | **Not modelled.** Signed facts are trusted until they expire; revocation is left as a further extension (`aria-amep.md` §1). |
 
@@ -46,7 +46,7 @@ The use case's open questions:
 
 | Open question | Here |
 |---|---|
-| 1. Binding a delegation to the delegate's DID | d-1 names its `delegate` (required by X16), and the invocation carries the actor's own signature (X17). The ARIA sub-agent credential points at d-1's claims (`aria-amep.md` §4.2). |
+| 1. Binding a delegation to the delegate's DID | d-1 names its `delegate` (required by X15), and the invocation carries the actor's own signature (X16). The ARIA sub-agent credential points at d-1's claims (`aria-amep.md` §4.2). |
 | 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`); revocation status is not modelled. |
 | 4. Scope granularity below ARIA's three segments | Resources are full paths (X2) covering one interview, and reaching other people's records only through declared views (X9). |
 
@@ -94,7 +94,7 @@ checked separately: there must be a run, in the world, whose every act passes
     covers nothing (`dPaths`) is refused every act, in every world; the real d-1
     is `Doable` in the concrete world, with the correct run as the witness.
 - `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
-  extensions (X1–X19), and the ARIA side.
+  extensions (X1–X18), and the ARIA side.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.
 
 ## Building
@@ -125,7 +125,7 @@ and open `doc/README.md`.
 - `Conforms`: a tool behaves to its contract. This is checked after the call,
   against the effect receipt.
 - The chain layer is not modelled: signatures on mandates and delegations, who
-  may sign what, and the binding of keys to parties (X14–X18 in `aria-amep.md`).
+  may sign what, and the binding of keys to parties (X13–X17 in `aria-amep.md`).
 
 ## License
 

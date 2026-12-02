@@ -16,8 +16,8 @@ the résumé, under the interviewer's own authority.
 | 5 | set the interviewer | `CanSetInterviewer` | d-1, `ats.interview.write` |
 | 6 | read the interviewer's free time | `CanRead` | d-1, `calendar.read`, **through views** (X9) |
 | 6′ | read the candidate's name (optional) | `CanRead` | d-1, `hris.read`, through the view `Person\|{name}` |
-| 7 | offer q slots, through the emailer | `CanOffer` | d-1, `communication.send_to_subject`; the emailer's contract (X13) |
-| 10 | book, through T | `CanBook` | d-1, `calendar.book`; T's contract (X13) |
+| 7 | offer q slots, through the emailer | `CanOffer` | d-1, `communication.send_to_subject`; the emailer's contract (X12) |
+| 10 | book, through T | `CanBook` | d-1, `calendar.book`; T's contract (X12) |
 | 12 | open the résumé | `CanOpenResume` | the interviewer's own (ATS policy) |
 
 `Grant` is the delegation's claim set (`Intent.Claims`), as B presents it. That
@@ -68,6 +68,36 @@ def Grant.Allows (g : Grant) (action : String) (now : Time) : Prop :=
 
 instance (g : Grant) (a : String) (now : Time) : Decidable (g.Allows a now) := by
   unfold Grant.Allows; exact inferInstance
+
+/-- What each non-read action acts on: a node type, and the one field it writes,
+    if it writes a field rather than acting on the object as a whole. A grant
+    holding the action permits it only on paths of that shape, so holding
+    `calendar.book` over an interview's subtree does not permit booking its
+    `slot` field, or the candidate reference. -/
+def actionTargets : List (String × String × Option String) := [
+  ("ats.interview.write",           "Interview", some "interviewer"),
+  ("ats.interview.write",           "Interview", some "slot"),
+  ("calendar.book",                 "Interview", none),
+  ("communication.send_to_subject", "Interview", none)]
+
+/-- `p` names a node of type `ty` (not the list field that holds it, whose type is
+    also `ty`): its last segment is an id, not a field name. -/
+def NodeAt (p : Path) (ty : String) : Bool :=
+  typeAt p == some ty && !(p.getLast?.any fun s => fields.any (·.name == s))
+
+/-- `action` applies to `p`, by `actionTargets`. -/
+def ActsOn (action : String) (p : Path) : Bool :=
+  actionTargets.any fun (a, ty, f) => a == action && match f with
+    | none => NodeAt p ty
+    | some f => p.getLast? == some f && NodeAt p.dropLast ty
+
+/-- The grant permits `action` on `p` at `now`: it holds the action, unexpired,
+    the action applies to `p`, and `p` is covered. -/
+def Grant.Permits (g : Grant) (action : String) (p : Path) (now : Time) : Prop :=
+  g.Allows action now ∧ ActsOn action p = true ∧ g.Covers p
+
+instance (g : Grant) (a : String) (p : Path) (now : Time) : Decidable (g.Permits a p now) := by
+  unfold Grant.Permits; exact inferInstance
 
 /-- A fact usable at `now`: from `iss`, of type `ty`, at exactly path `p`, fresh. -/
 def At (c : Signed α) (iss ty : String) (p : Path) (now : Time) : Prop :=
@@ -157,7 +187,7 @@ def sendTo (r : Role) (b : Bound t now r) (flows : List Flow)
     (_ : ∀ f ∈ flows, f.recipient = r) : Sent :=
   ⟨r.value b.val, flows⟩
 
-/-! ## Tool contracts (EXT X13)
+/-! ## Tool contracts (EXT X12)
 
 B never composes a message and never reads the data in it. It calls a tool (the
 emailer, T) naming the object, and the tool reads what it needs from the system
@@ -186,7 +216,7 @@ A configuration that picks an unfit tool does not compile. What depends on the
 run (time, coverage of the object, bound roles) is checked per call.
 
 In AMEP: the invocation names an interpretation (`a-comm`, `a-cal`), and the
-interpretation carries the contract (EXT X13). -/
+interpretation carries the contract (EXT X12). -/
 
 /-- A tool's published type. -/
 structure Contract where
@@ -246,7 +276,7 @@ def Usable (g : Grant) := { c : Contract // c.Fits g }
 /-- The call type-checks: the contract is for `action` and fits the grant, the
     grant is unexpired, and the designated object is covered. -/
 def CallOk (c : Contract) (action : String) (g : Grant) (t : Target) (now : Time) : Prop :=
-  c.action = action ∧ c.Fits g ∧ now < g.exp ∧ g.Covers t.ivPath
+  c.action = action ∧ c.Fits g ∧ g.Permits action t.ivPath now
 
 instance (c : Contract) (a : String) (g : Grant) (t : Target) (now : Time) :
     Decidable (CallOk c a g t now) := by
@@ -304,9 +334,8 @@ structure SetInterviewerInput where
 deriving Repr, BEq
 
 def CanSetInterviewer (i : SetInterviewerInput) : Prop :=
-  i.grant.Allows "ats.interview.write" i.now ∧
+  i.grant.Permits "ats.interview.write" (i.target.ivPath ++ ["interviewer"]) i.now ∧
   EffectClass.write_shared.Within i.grant.ceiling ∧
-  i.grant.Covers (i.target.ivPath ++ ["interviewer"]) ∧
   At i.panel "ats" "Employee" [i.target.req.id, "panel", i.chosen.id] i.now ∧
   i.panel.value = i.chosen ∧
   At i.level "hris" "Level" [i.chosen.id, "level"] i.now ∧
@@ -321,18 +350,21 @@ instance (i : SetInterviewerInput) : Decidable (CanSetInterviewer i) := by
 class HasId (α : Type) where
   id : α → String
 
-instance : HasId Person := ⟨(·.id)⟩
-instance : HasId Employee := ⟨(·.id)⟩
-instance : HasId Calendar := ⟨(·.id)⟩
+instance : HasId (Ref k) := ⟨(·.id)⟩
 
 /-- A signed reference fact, with its value as the id it refers to. -/
 def Signed.ref [HasId α] (c : Signed α) : Signed String :=
   ⟨c.path, c.type, HasId.id c.value, c.iss, c.iat, c.exp, c.sig⟩
 
 /-- A hop: the signed reference at `p`, of type `ty`, from the provider of its
-    root, fresh at `now`. -/
+    root, fresh at `now`, whose value is the id of a `ty` (its root says so). The
+    signer's `type` alone is not enough: without the last check, a `Person`
+    reference holding an employee id would be followed into the employee's
+    record, and the provider of the next hop would depend on what the id turned
+    out to be. -/
 def hopOk (now : Time) (h : Signed String) (p : Path) (ty : String) : Bool :=
   h.path == p && h.type == ty && some h.iss == providerAt h.path &&
+    (rootOf? h.value).map (·.1) == some ty &&
     decide (h.iat ≤ now) && decide (now < h.exp)
 
 /-- From object `id`, seen through view `v`: either the read is one of `v`'s kept

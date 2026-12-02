@@ -40,15 +40,16 @@ Contents:
 | X6 | **Role-relative data flows**: `<class>(<subject>)-><recipient>`, for example `pii(candidate)->candidate`. A role is a reference field reached from the invocation's resource (`candidate`: the owning application's `candidate`; `interviewer`: the interview's `interviewer`), and its type is another path (`req/panel/<e>`). A role is usable once bound, that is, once the signed facts at both paths exist: the interviewer only after step 5. A send must go to the role its flows name. The class `ref:resume` releases a reference, not content. | v0.2's flow grammar is `^[a-z_]+->[a-z_]+$` with classes self, internal, partner, external, public. There is no `pii` class, and `self` is undefined. | `Flow`, `sendTo` |
 | X7 | **`task`** on a mandate: the requisition, window, length and expiry the principal asked for. | v0.2 has no place for the intent's parameters; `purpose` is one opaque token. | `Task` |
 | X8 | **`booking_digest`** on an effect: a digest of attendees, start and length. | The effect body cannot carry what T actually booked, so the PEP cannot compare it with the record. | `BookingCall`, `BookingInput.call` |
-| X11 | **The caller as a recipient**: a flow `<class>(<subject>)->caller` is data returned into the invoking agent's context. Grants say whether the agent may see it; the task grants none. | AMEP's recipient classes have no class for the agent's context, so "may cause, but may not see" cannot be stated, and lineage only detects a leak at the next egress. | `Role.caller` |
-| X13 | **Tool contracts**: an interpretation carries the tool's published type: its action, its effect class, the flows it releases to which roles, and the flows it returns to the caller. A contract fits a grant when its action is granted, its effect class is at or below the grant's `ceiling`, and its flows are granted. The PEP checks the call against it before execution; the effect receipt must be the contract instantiated with the call's bindings. | The chain must carry the right to *cause* `pii(candidate)->candidate`, but no agent on it should read the PII. The tool reads it from the system of record; the contract fixes where it goes. | `Contract`, `CallOk`, `Conforms`, `conforming_effect_granted` |
 | X9 | **Views on references**: a delegation types a `ref` field with a *view*, a restriction of the target's type to a subset of its fields, where a kept reference may name a view of its own target. A read may start at a covered reference field, follow the signed reference facts one view at a time, and end at a kept field. View names are distinct within a claim set, since typings refer to views by name. Views may keep several fields (`Person|{name, phone}`). Along the chain a child may type a reference with any sub-view of its parent's typing of it: same base, kept fields a subset, nested views sub-views, and an id kept without following it below following it. | B must read the interviewer's free/busy, a separate root, and nothing else of the record; and may read the candidate's name, but not their email address. | `View`, `RefView`, `Claims.views`/`typing`, `CanRead` |
-| X14 | **Signer identity**: every `kid` is a resolvable key id whose controller is a party, and the verifier checks that the controller is the party the object says acted, as well as the role. For a person without a DID, the HRIS attests the key as a fact at `hris:person/<id>/keys/<kid>` (X3). | A v0.2 proof names a key, not a party, and §4.1 leaves key-to-party binding to deployments. Nothing ties `h-1` to H. | — (chain layer, not yet modelled) |
-| X15 | **Proposals**: `kind: "proposal"`, signed by the party asking for an authority object: the principal for a mandate (to the issuer), the parent's subject for a delegation. The object issued carries `proposal: <digest>`, and its claims, subject or delegate, and parent must equal the proposal's. | The trace cannot show that H asked for m-1, or that A asked for d-1. The signer of the result is not the party who asked. | — |
-| X16 | **Who may sign a delegation**: its signer is bound to the parent's subject (`subject_agent`, or the parent delegation's `delegate`) or to the root mandate's principal, and its proposer, when there is one, is the parent's subject. A delegation names its `delegate` (a v0.2 field, here required). | §5.5 says "signed by the delegating party" but does not say who that may be for a given parent, so any `issuer`-role key could sign a child of m-1. | — |
-| X17 | **The actor's own signature on an invocation**: `actor_proof`, by the actor's holder key over the invocation body, beside the host's `proof`. The actor must be the delegate of the invocation's `authority_ref`. | Invocations are signed by the host. The actor's own signature is only in the ARIA HTTP request, which the packet does not keep. | — |
-| X18 | **The performer signs**: a tool's contract is its own object, `kind: "contract"`, signed by the tool's provider (new role `provider`); the interpretation cites it by digest. An effect is signed by the party that performed it. | The contracts were signed by host-B, B's own side, and the offer's effect by the ATS, though the emailer sent it. | `Contract` (unsigned) |
-| X19 | **The intent on the chain**: the mandate states the principal's capabilities; the intent is a chain element (`parent`, `subject_agent`, checked by I1) directly below it, and every invocation's chain passes through exactly one; `intent_ref` and `derivation` are withdrawn. The intent carries signed `provenance`: `ui` (signed by the principal) or `interpreted` (the interpreter's X15 proposal citing `prompt_ref`, confirmed by the principal's signature). | The IntentCertificate has no parent and is never checked against the mandate; it applies only when the invocation cites it, which the agent's host decides; `confirmed` is an unsigned label. Prompt → intent, the riskiest interpretation, has no evidence. | — (backlog) |
+| X10 | **Denies as paths to a condition**: a deny is a path from the act's resource, through references, ending in a condition on a value, role-relative: `deny: interviewer.level = executive`. A child must keep every parent deny. A deny is discharged only by a positive signed fact at its path whose value differs: the `level` fact is required, not checked if present. | v0.2's `deny_resources` is a prefix of resource names (`calendar:interview/executive/*`). It relies on a naming convention, the untrusted namer decides the name, and the condition lies on the far side of a reference (interview → interviewer → level), which prefix patterns cannot reach. | — (the executive check is written directly into `CanSetInterviewer` and `CanBook`) |
+| X11 | **The caller as a recipient**: a flow `<class>(<subject>)->caller` is data returned into the invoking agent's context. Grants say whether the agent may see it; the task grants none. | AMEP's recipient classes have no class for the agent's context, so "may cause, but may not see" cannot be stated, and lineage only detects a leak at the next egress. | `Role.caller` |
+| X12 | **Tool contracts**: an interpretation carries the tool's published type: its action, its effect class, the flows it releases to which roles, and the flows it returns to the caller. A contract fits a grant when its action is granted, its effect class is at or below the grant's `ceiling`, and its flows are granted. The PEP checks the call against it before execution; the effect receipt must be the contract instantiated with the call's bindings. | The chain must carry the right to *cause* `pii(candidate)->candidate`, but no agent on it should read the PII. The tool reads it from the system of record; the contract fixes where it goes. | `Contract`, `CallOk`, `Conforms`, `conforming_effect_granted` |
+| X13 | **Signer identity**: every `kid` is a resolvable key id whose controller is a party, and the verifier checks that the controller is the party the object says acted, as well as the role. For a person without a DID, the HRIS attests the key as a fact at `hris:person/<id>/keys/<kid>` (X3). | A v0.2 proof names a key, not a party, and §4.1 leaves key-to-party binding to deployments. Nothing ties `h-1` to H. | — (chain layer, not yet modelled) |
+| X14 | **Proposals**: `kind: "proposal"`, signed by the party asking for an authority object: the principal for a mandate (to the issuer), the parent's subject for a delegation. The object issued carries `proposal: <digest>`, and its claims, subject or delegate, and parent must equal the proposal's. | The trace cannot show that H asked for m-1, or that A asked for d-1. The signer of the result is not the party who asked. | — |
+| X15 | **Who may sign a delegation**: its signer is bound to the parent's subject (`subject_agent`, or the parent delegation's `delegate`) or to the root mandate's principal, and its proposer, when there is one, is the parent's subject. A delegation names its `delegate` (a v0.2 field, here required). | §5.5 says "signed by the delegating party" but does not say who that may be for a given parent, so any `issuer`-role key could sign a child of m-1. | — |
+| X16 | **The actor's own signature on an invocation**: `actor_proof`, by the actor's holder key over the invocation body, beside the host's `proof`. The actor must be the delegate of the invocation's `authority_ref`. | Invocations are signed by the host. The actor's own signature is only in the ARIA HTTP request, which the packet does not keep. | — |
+| X17 | **The performer signs**: a tool's contract is its own object, `kind: "contract"`, signed by the tool's provider (new role `provider`); the interpretation cites it by digest. An effect is signed by the party that performed it. | The contracts were signed by host-B, B's own side, and the offer's effect by the ATS, though the emailer sent it. | `Contract` (unsigned) |
+| X18 | **The intent on the chain**: the mandate states the principal's capabilities; the intent is a chain element (`parent`, `subject_agent`, checked by I1) directly below it, and every invocation's chain passes through exactly one; `intent_ref` and `derivation` are withdrawn. The intent carries signed `provenance`: `ui` (signed by the principal) or `interpreted` (the interpreter's X14 proposal citing `prompt_ref`, confirmed by the principal's signature). | The IntentCertificate has no parent and is never checked against the mandate; it applies only when the invocation cites it, which the agent's host decides; `confirmed` is an unsigned label. Prompt → intent, the riskiest interpretation, has no evidence. | — (backlog) |
 
 Signed facts are trusted until they expire and are never re-queried (decided).
 Revocation before expiry, through a status entry per node with epochs rippling up
@@ -127,13 +128,13 @@ Example paths and their types:
                 "source_roots": ["calendar:freebusy/"] } }
 ```
 
-With X14 each short `kid` in this document stands for a resolvable key id whose
+With X13 each short `kid` in this document stands for a resolvable key id whose
 controller is a party:
 
 | `kid` | Resolves to | Controller (the party) | How the binding is evidenced |
 |---|---|---|---|
 | `issuer-1` | `did:web:auth.acme.example#issuer-1` | the mandate issuer | its DID document |
-| `h-1` | `hris:person/H/keys/h-1` | H | fact f-11, signed by the HRIS (EXT X14) |
+| `h-1` | `hris:person/H/keys/h-1` | H | fact f-11, signed by the HRIS (EXT X13) |
 | `a-holder` | `did:aria:acme.example:recruiting-agent#holder` | A | A's agent record (ARIA) |
 | `b-holder` | `did:aria:acme.example:scheduling-agent#holder` | B | B's agent record (ARIA) |
 | `host-a`, `host-b` | `did:web:host-a.acme.example#host-a`, `did:web:host-b.acme.example#host-b` | A's and B's hosts | their DID documents |
@@ -141,7 +142,7 @@ controller is a party:
 | `comm-1` | `did:web:comm.acme.example#comm-1` | the emailer's operator | its DID document |
 
 ```jsonc
-{ "id": "f-11", "kind": "fact",                                 // EXT X3, X14
+{ "id": "f-11", "kind": "fact",                                 // EXT X3, X13
   "path": ["hris:person/H", "keys", "h-1"],
   "type": "Key", "value": { "kty": "OKP", "crv": "Ed25519", "x": "…" },
   "iss": "hris", "iat": 0, "exp": 5000,
@@ -153,15 +154,15 @@ controller is a party:
 
 | Object | Produced by | Signed by | Role (§12.5, with extensions) |
 |---|---|---|---|
-| proposal r-1 (for m-1) | H | `h-1` | key bound to the proposer (EXT X15) |
+| proposal r-1 (for m-1) | H | `h-1` | key bound to the proposer (EXT X14) |
 | mandate m-1 | the issuer | `issuer-1` | issuer |
-| proposal p-1 (for d-1) | A | `a-holder` | key bound to the proposer (EXT X15) |
-| delegation d-1 | H | `h-1` | issuer; H is m-1's principal (EXT X16) |
-| contracts c-comm, c-cal | the tools' providers | `comm-1`, `cal-1` | provider (EXT X18) |
+| proposal p-1 (for d-1) | A | `a-holder` | key bound to the proposer (EXT X14) |
+| delegation d-1 | H | `h-1` | issuer; H is m-1's principal (EXT X15) |
+| contracts c-comm, c-cal | the tools' providers | `comm-1`, `cal-1` | provider (EXT X17) |
 | interpretations | B's host | `host-b` | host |
-| invocations | B, through its host | `b-holder` (`actor_proof`), `host-b` (`proof`) | holder (EXT X17); host |
+| invocations | B, through its host | `b-holder` (`actor_proof`), `host-b` (`proof`) | holder (EXT X16); host |
 | facts f-0 … f-11 | the systems of record | `ats-1`, `hris-1`, `cal-1` | source (EXT X4) |
-| effects | the performer | `ats-1` (ATS writes), `comm-1` (the offer), `cal-1` (the booking) | observer (EXT X18) |
+| effects | the performer | `ats-1` (ATS writes), `comm-1` (the offer), `cal-1` (the booking) | observer (EXT X17) |
 
 ---
 
@@ -184,7 +185,7 @@ controller is a party:
 
 The agent records are shown unsigned. For the issuer to rely on A's
 `"principal": "hris:person/H"` before naming A in m-1, A's record must be signed
-by its controller, acme.example (X14).
+by its controller, acme.example (X13).
 
 ### 4.2 The delegation (ARIA 1.0 §6)
 
@@ -192,7 +193,7 @@ by its controller, acme.example (X14).
 // illustrative layout; a sub-agent credential from A's principal to B
 { "type": ["VerifiableCredential", "AriaDelegation"],
   "issuer": "hris:person/H",                     // signed by H with h-1 (AMEP d-1 is the same act);
-                                                 // not a DID, so the key is resolved through f-11 (EXT X14)
+                                                 // not a DID, so the key is resolved through f-11 (EXT X13)
   "credentialSubject": {
     "id": "did:aria:acme.example:scheduling-agent",
     "scopes": ["ats:interview:write", "calendar:freebusy:read",
@@ -253,13 +254,13 @@ Each AMEP fact (X3) can travel as a VC, for example f-5:
 H asks the issuer for the mandate, naming the agent and the claims:
 
 ```jsonc
-{ "id": "r-1", "kind": "proposal", "for": "mandate",           // EXT X15
+{ "id": "r-1", "kind": "proposal", "for": "mandate",           // EXT X14
   "proposer": "hris:person/H",
   "principal": "hris:person/H",
   "subject_agent": "did:aria:acme.example:recruiting-agent",
   "claims": { … },                                              // exactly m-1's claims
   "task": { … },                                                // exactly m-1's task
-  "proof": { "kid": "h-1", "alg": "Ed25519", "sig": "…" } }     // H (EXT X14, fact f-11)
+  "proof": { "kid": "h-1", "alg": "Ed25519", "sig": "…" } }     // H (EXT X13, fact f-11)
 ```
 
 The issuer checks H's request, and that A's agent record names H as its
@@ -270,7 +271,7 @@ principal, and issues:
   "principal": "hris:person/H",
   "issuer": "did:web:auth.acme.example",
   "subject_agent": "did:aria:acme.example:recruiting-agent",
-  "proposal": "sha256(canon(r-1))",                             // EXT X15
+  "proposal": "sha256(canon(r-1))",                             // EXT X14
   "claims": {
     "actions": ["ats.read", "ats.interview.create", "ats.interview.write",
                 "calendar.read", "hris.read", "communication.send_to_subject", "calendar.book"],
@@ -314,7 +315,7 @@ step 5's.
 A, m-1's subject, proposes d-1:
 
 ```jsonc
-{ "id": "p-1", "kind": "proposal", "for": "delegation",        // EXT X15
+{ "id": "p-1", "kind": "proposal", "for": "delegation",        // EXT X14
   "proposer": "did:aria:acme.example:recruiting-agent",
   "parent": "m-1",
   "delegate": "did:aria:acme.example:scheduling-agent",
@@ -326,8 +327,8 @@ H signs it. By signing, H approves exactly what A proposed (decided 2026-11-29):
 
 ```jsonc
 { "id": "d-1", "kind": "delegation", "parent": "m-1",
-  "delegate": "did:aria:acme.example:scheduling-agent",         // v0.2, required by EXT X16
-  "proposal": "sha256(canon(p-1))",                             // EXT X15
+  "delegate": "did:aria:acme.example:scheduling-agent",         // v0.2, required by EXT X15
+  "proposal": "sha256(canon(p-1))",                             // EXT X14
   "claims": {
     "actions": ["ats.interview.write", "calendar.read", "hris.read",
                 "communication.send_to_subject", "calendar.book"],
@@ -349,9 +350,9 @@ H signs it. By signing, H approves exactly what A proposed (decided 2026-11-29):
 ```
 
 Who did what is now in the trace: p-1 is signed by A, m-1's `subject_agent`; d-1
-is signed by H, m-1's `principal`, which X16 permits; d-1's claims, parent and
-delegate equal p-1's (X15); and d-1 names B, so every invocation under it must
-have B as its actor (X17).
+is signed by H, m-1's `principal`, which X15 permits; d-1's claims, parent and
+delegate equal p-1's (X14); and d-1 names B, so every invocation under it must
+have B as its actor (X16).
 
 I1 (child within parent) holds: the actions are a subset, the resources lie under
 `req-1042/**` through owned edges only, each typing is a sub-view of the mandate's typing of the same reference,
@@ -369,7 +370,7 @@ In Lean, `(delegation task a778 i354 4000).Narrows (mandate task)`.
                   "interviews", "ats:interview/i-354", "interviewer" ],          // EXT X2
     "effect": "write_shared" },
   "fact_refs": ["f-5", "f-6"],                                   // EXT X5: on the panel, not executive
-  "actor_proof": { "kid": "b-holder", "alg": "Ed25519", "sig": "…" },   // EXT X17: B itself
+  "actor_proof": { "kid": "b-holder", "alg": "Ed25519", "sig": "…" },   // EXT X16: B itself
   "proof": { "kid": "host-b", "alg": "Ed25519", "sig": "…" } }
 
 { "id": "a-ats", "kind": "interpretation", "source": "curated",
@@ -387,7 +388,7 @@ In Lean, `(delegation task a778 i354 4000).Narrows (mandate task)`.
 The ATS then issues f-3 (the interviewer of i-354 is v-345).
 
 Every invocation below (i-2, i-2b, i-3, i-4) carries an `actor_proof` by
-`b-holder` in the same way (X17). It is elided from the listings.
+`b-holder` in the same way (X16). It is elided from the listings.
 
 ### Step 6: B reads v-345's free time
 
@@ -437,7 +438,7 @@ refused.
   "proof": { "kid": "host-b", "alg": "Ed25519", "sig": "…" } }
 
 { "id": "e-3", "kind": "effect", "invocation": "i-3",
-  "observed_by": "service:comm.acme.example", "assurance": "L3",   // the emailer (EXT X18)
+  "observed_by": "service:comm.acme.example", "assurance": "L3",   // the emailer (EXT X17)
   "executed": { "action": "communication.send_to_subject", "resource": [ …, "ats:interview/i-354" ],
     "effect": "external_send",
     "released": ["pii(candidate)->candidate"],                  // EXT X6
@@ -449,11 +450,11 @@ refused.
 The tool, not the model, resolves `candidate` through f-1, reads the address
 from the system of record, and fills in the template with the slots
 O ⊆ free ∩ W. The offer does not name the interviewer. The emailer's provider
-publishes its contract (X13), signed (X18), and the interpretation `a-comm` cites
+publishes its contract (X12), signed (X17), and the interpretation `a-comm` cites
 it:
 
 ```jsonc
-{ "id": "c-comm", "kind": "contract", "tool": "a-comm@v1",      // EXT X13, X18
+{ "id": "c-comm", "kind": "contract", "tool": "a-comm@v1",      // EXT X12, X17
   "action": "communication.send_to_subject",
   "effect": "external_send",                                    // ≤ d-1's ceiling
   "releases": ["pii(candidate)->candidate"],
@@ -462,7 +463,7 @@ it:
 
 { "id": "a-comm", "kind": "interpretation", "source": "curated",
   "adapter": "comm_api", "version": "v1",
-  "contract_ref": "sha256(canon(c-comm))",                      // EXT X18
+  "contract_ref": "sha256(canon(c-comm))",                      // EXT X17
   "proof": { "kid": "host-b", "alg": "Ed25519", "sig": "…" } }
 ```
 
@@ -563,9 +564,9 @@ packet.
 ### The packet
 
 ```jsonc
-{ "proposals": ["r-1", "p-1"],                                            // EXT X15
+{ "proposals": ["r-1", "p-1"],                                            // EXT X14
   "mandates": ["m-1"], "delegations": ["d-1"],
-  "contracts": ["c-comm", "c-cal"],                                         // EXT X18
+  "contracts": ["c-comm", "c-cal"],                                         // EXT X17
   "interpretations": ["a-ats", "a-cal", "a-comm"],
   "invocations": ["i-1", "i-2", "i-3", "i-4"],
   "effects": ["e-1", "e-2", "e-3", "e-4"],
@@ -597,12 +598,12 @@ And, for who did what (none of it in the Lean yet):
 
 | Check | Extension |
 |---|---|
-| Every signature's key resolves to a party, and that party is the one the object says produced it: the proposer, the issuer, the delegating party, the actor, the provider, the observer. | X14 |
-| m-1 cites a proposal signed by its principal, with the same claims, subject and task. | X15 |
-| d-1 cites a proposal signed by m-1's subject, with the same claims, parent and delegate. | X15, X16 |
-| d-1's signer is m-1's principal or m-1's subject. | X16 |
-| Each invocation's actor is d-1's `delegate`, and its `actor_proof` is by the actor's holder key. | X16, X17 |
-| Each interpretation's `contract_ref` is a contract signed by the tool's provider; each effect is signed by the party that performed it. | X18 |
+| Every signature's key resolves to a party, and that party is the one the object says produced it: the proposer, the issuer, the delegating party, the actor, the provider, the observer. | X13 |
+| m-1 cites a proposal signed by its principal, with the same claims, subject and task. | X14 |
+| d-1 cites a proposal signed by m-1's subject, with the same claims, parent and delegate. | X14, X15 |
+| d-1's signer is m-1's principal or m-1's subject. | X15 |
+| Each invocation's actor is d-1's `delegate`, and its `actor_proof` is by the actor's holder key. | X15, X16 |
+| Each interpretation's `contract_ref` is a contract signed by the tool's provider; each effect is signed by the party that performed it. | X17 |
 
 For each act this is its goal in `Acts.lean` (`CanSetInterviewer`, `CanRead`,
 `CanOffer`, `CanBook`). Each goal is decidable, and the correct run and every
@@ -673,7 +674,7 @@ first two are now in the Lean (`Acts.lean`, `Intent.lean`) and checked in
    asked for d-1: the signer of each was not the party who asked. d-1 named no
    delegate, and nothing said who may sign a child of m-1. B's invocations were
    signed only by its host, the tool contracts by host-B, and the offer's effect
-   by the ATS. **Settled as X14–X18:** keys resolve to parties; the party who asks
+   by the ATS. **Settled as X13–X17:** keys resolve to parties; the party who asks
    for an authority object signs a proposal, and the object cites it; a
    delegation names its delegate and is signed by the parent's subject or the
    root's principal; the actor signs its own invocations; contracts and effects

@@ -76,8 +76,8 @@ def s : Interval := ⟨1000, 1060⟩                     -- q's choice (step 9)
 def free345 : List Interval := [⟨950, 1200⟩, ⟨1500, 1700⟩]
 
 def iv354 : InterviewNode := ⟨i354, some v345, some s⟩
-def app778 : ApplicationNode := ⟨a778, q1234, .shortlisted, cv778, [iv354]⟩
-def app900 : ApplicationNode := ⟨a900, q5678, .rejected, cv900, []⟩
+def app778 : ApplicationNode := ⟨a778, q1234, .shortlisted, ⟨cv778⟩, [iv354]⟩
+def app900 : ApplicationNode := ⟨a900, q5678, .rejected, ⟨cv900⟩, []⟩
 def req1042 : RequisitionNode := ⟨r1042, H, [v345, v901], [app778, app900]⟩
 
 def w0 : World where
@@ -426,7 +426,7 @@ A contract arrives with each call, so the PEP checks it again (`CallOk`). -/
 #guard decide (CanRead { step6 with grant := { d1 with ceiling := .read } })
 #guard !decide ({ d1 with ceiling := .financial }.Narrows (mandate task))
 
-/-! ## The call to a tool must fit the tool's contract (X13)
+/-! ## The call to a tool must fit the tool's contract (X12)
 
 The PEP checks each call against the contract of the tool it names (`CallOk`).
 B cannot choose a tool that hands it the data, sends it elsewhere, or does

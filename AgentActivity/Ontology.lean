@@ -69,42 +69,42 @@ open question 4). Here the precision comes from the AMEP claims and the signed f
 
 namespace AgentActivity
 
-/-! ## Names -/
+/-! ## Names
+
+**A field's kind is its type.** A field of type `Ref k` is a reference: it holds
+the id of an object of kind `k`, rooted elsewhere or owned elsewhere in the tree.
+A field whose type is a node (`InterviewNode`, `List ApplicationNode`) is owned:
+the subtree is part of this object. Anything else is a scalar. So the node
+structures below say everything the `fields` table says; the table is the same
+schema as data, for interpreting the strings in a delegation.
+
+`Ref` is indexed by the kind of node, not by the node type itself, so that a node
+can carry its own id (`PersonNode.id : Ref .person`) without referring to itself. -/
+
+/-- The kinds of node. -/
+inductive NodeKind
+  | requisition | application | interview | resume | employee | person | freeBusy
+deriving Repr, BEq, DecidableEq
+
+/-- The id of a node of kind `k`. -/
+structure Ref (k : NodeKind) where
+  id : String
+deriving Repr, BEq, DecidableEq
 
 /-- `hris:person/…`: a candidate or the hiring manager. -/
-structure Person where
-  id : String
-deriving Repr, BEq, DecidableEq
-
+abbrev Person := Ref .person
 /-- `hris:employee/…`: one employment of a person; a possible interviewer. -/
-structure Employee where
-  id : String
-deriving Repr, BEq, DecidableEq
-
+abbrev Employee := Ref .employee
 /-- `ats:requisition/…`: the root of the hiring process for one position. -/
-structure Requisition where
-  id : String
-deriving Repr, BEq, DecidableEq
-
+abbrev Requisition := Ref .requisition
 /-- `ats:application/…`: one candidate's application, owned by a requisition. -/
-structure Application where
-  id : String
-deriving Repr, BEq, DecidableEq
-
+abbrev Application := Ref .application
 /-- `ats:interview/…`: one interview, owned by an application. -/
-structure Interview where
-  id : String
-deriving Repr, BEq, DecidableEq
-
+abbrev Interview := Ref .interview
 /-- `ats:resume/…`: the résumé document an application owns. -/
-structure Resume where
-  id : String
-deriving Repr, BEq, DecidableEq
-
+abbrev Resume := Ref .resume
 /-- `calendar:freebusy/…`: T's free/busy record for one employee's calendar. -/
-structure Calendar where
-  id : String
-deriving Repr, BEq, DecidableEq
+abbrev Calendar := Ref .freeBusy
 
 /-! ## Scalars -/
 
@@ -131,42 +131,48 @@ deriving Repr, BEq, DecidableEq
 
 /-- `ats:interview/…`. `interviewer` and `slot` are filled in by B (steps 5 and 9). -/
 structure InterviewNode where
-  id          : Interview
-  interviewer : Option Employee        -- →
+  id          : Ref .interview
+  interviewer : Option (Ref .employee)
   slot        : Option Interval
+deriving Repr, BEq
+
+/-- `ats:resume/…`: the résumé, owned by its application. Its content is not
+    modelled, so the node is its id. -/
+structure ResumeNode where
+  id : Ref .resume
 deriving Repr, BEq
 
 /-- `ats:application/…`. -/
 structure ApplicationNode where
-  id         : Application
-  candidate  : Person                  -- →
+  id         : Ref .application
+  candidate  : Ref .person
   stage      : Stage
-  resume     : Resume                  -- ⇒ (a document; its content is not modelled)
-  interviews : List InterviewNode      -- ⇒
+  resume     : ResumeNode
+  interviews : List InterviewNode
 deriving Repr, BEq
 
 /-- `ats:requisition/…`, a root (provider `ats`). -/
 structure RequisitionNode where
-  id           : Requisition
-  owner        : Person                -- →
-  panel        : List Employee         -- →
-  applications : List ApplicationNode  -- ⇒
+  id           : Ref .requisition
+  owner        : Ref .person
+  panel        : List (Ref .employee)
+  applications : List ApplicationNode
 deriving Repr, BEq
 
 /-- `hris:employee/…`, a root (provider `hris`): one employment. `person` is the
     reference to the individual employed; `calendar` is the reference to the
     employee's free/busy record at T. -/
 structure EmployeeNode where
-  id       : Employee
-  person   : Person                    -- →
+  id       : Ref .employee
+  person   : Ref .person
   level    : Level
-  calendar : Calendar                  -- →
+  calendar : Ref .freeBusy
 deriving Repr, BEq
 
 /-- `hris:person/…`, a root (provider `hris`): the individual, and their personal
     data. Only the name, the email address and the phone number are modelled. -/
 structure PersonNode where
-  id    : Person
+  id    : Ref .person
   name  : String
   email : String
   phone : String
@@ -174,7 +180,7 @@ deriving Repr, BEq
 
 /-- `calendar:freebusy/…`, a root (provider `calendar`). -/
 structure FreeBusyNode where
-  id   : Calendar
+  id   : Ref .freeBusy
   free : List Interval
 deriving Repr, BEq
 
@@ -183,13 +189,9 @@ deriving Repr, BEq
 An id is its string, an enumeration its constructor's name, and a node an object
 keyed by the schema's field names. -/
 
-instance : ToVal Person := ⟨fun x => .str x.id⟩
-instance : ToVal Employee := ⟨fun x => .str x.id⟩
-instance : ToVal Requisition := ⟨fun x => .str x.id⟩
-instance : ToVal Application := ⟨fun x => .str x.id⟩
-instance : ToVal Interview := ⟨fun x => .str x.id⟩
-instance : ToVal Resume := ⟨fun x => .str x.id⟩
-instance : ToVal Calendar := ⟨fun x => .str x.id⟩
+instance : ToVal (Ref k) := ⟨fun x => .str x.id⟩
+
+instance : ToVal ResumeNode := ⟨fun x => .obj [("id", toVal x.id)]⟩
 
 instance : ToVal Interval := ⟨fun x => .obj [("start", toVal x.start), ("stop", toVal x.stop)]⟩
 

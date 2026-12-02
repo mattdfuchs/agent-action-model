@@ -83,17 +83,17 @@ theorem no_coverage_refuses_every_act (g : Grant) (hg : ∀ p, ¬ g.Covers p) :
     (∀ i : BookingInput, i.grant = g → ¬ CanBook i) := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro i hi h
-    unfold CanSetInterviewer at h
-    exact hg _ (hi ▸ h.2.2.1)
+    unfold CanSetInterviewer Grant.Permits at h
+    exact hg _ (hi ▸ h.1.2.2)
   · intro i hi h
     unfold CanRead at h
     rcases h.2.2.2 with ⟨_, hc⟩ | ⟨hc, _⟩ <;> exact hg _ (hi ▸ hc)
   · intro i hi h
-    unfold CanOffer CallOk at h
-    exact hg _ (hi ▸ h.1.2.2.2)
+    unfold CanOffer CallOk Grant.Permits at h
+    exact hg _ (hi ▸ h.1.2.2.2.2)
   · intro i hi h
-    unfold CanBook CallOk at h
-    exact hg _ (hi ▸ h.1.2.2.2)
+    unfold CanBook CallOk Grant.Permits at h
+    exact hg _ (hi ▸ h.1.2.2.2.2)
 
 /-! ## Doable: a run that passes, in the world -/
 
