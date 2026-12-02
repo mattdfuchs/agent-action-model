@@ -41,7 +41,7 @@ Contents:
 | X7 | **`task`** on a mandate: the requisition, window, length and expiry the principal asked for. | v0.2 has no place for the intent's parameters; `purpose` is one opaque token. | `Task` |
 | X8 | **`booking_digest`** on an effect: a digest of attendees, start and length. | The effect body cannot carry what T actually booked, so the PEP cannot compare it with the record. | `BookingCall`, `BookingInput.call` |
 | X9 | **Views on references**: a delegation types a `ref` field with a *view*, a restriction of the target's type to a subset of its fields, where a kept reference may name a view of its own target. A read may start at a covered reference field, follow the signed reference facts one view at a time, and end at a kept field. View names are distinct within a claim set, since typings refer to views by name. Views may keep several fields (`Person|{name, phone}`). Along the chain a child may type a reference with any sub-view of its parent's typing of it: same base, kept fields a subset, nested views sub-views, and an id kept without following it below following it. | B must read the interviewer's free/busy, a separate root, and nothing else of the record; and may read the candidate's name, but not their email address. | `View`, `RefView`, `Claims.views`/`typing`, `CanRead` |
-| X10 | **Denies as paths to a condition**: a deny is a path from the act's resource, through references, ending in a condition on a value, role-relative: `deny: interviewer.level = executive`. A child must keep every parent deny. A deny is discharged only by a positive signed fact at its path whose value differs: the `level` fact is required, not checked if present. | v0.2's `deny_resources` is a prefix of resource names (`calendar:interview/executive/*`). It relies on a naming convention, the untrusted namer decides the name, and the condition lies on the far side of a reference (interview → interviewer → level), which prefix patterns cannot reach. | — (the executive check is written directly into `CanSetInterviewer` and `CanBook`) |
+| X10 | **Denies as paths to a condition**: a deny is a path from the act's resource, through references, ending in a condition on a value, role-relative: `deny: interviewer.level = executive`. A child must keep every parent deny. A deny is discharged only by a positive signed fact at its path whose value differs: the `level` fact is required, not checked if present. | v0.2's `deny_resources` is a prefix of resource names (`calendar:interview/executive/*`). It relies on a naming convention, the untrusted namer decides the name, and the condition lies on the far side of a reference (interview → interviewer → level), which prefix patterns cannot reach. | — (not modelled. The scenario's executive rule, its example, turned out to be H's instruction in the prompt rather than authority; see §5, step 5) |
 | X11 | **The caller as a recipient**: a flow `<class>(<subject>)->caller` is data returned into the invoking agent's context. Grants say whether the agent may see it; the task grants none. | AMEP's recipient classes have no class for the agent's context, so "may cause, but may not see" cannot be stated, and lineage only detects a leak at the next egress. | `Role.caller` |
 | X12 | **Tool contracts**: an interpretation carries the tool's published type: its action, its effect class, the flows it releases to which roles, and the flows it returns to the caller. A contract fits a grant when its action is granted, its effect class is at or below the grant's `ceiling`, and its flows are granted. The PEP checks the call against it before execution; the effect receipt must be the contract instantiated with the call's bindings. | The chain must carry the right to *cause* `pii(candidate)->candidate`, but no agent on it should read the PII. The tool reads it from the system of record; the contract fixes where it goes. | `Contract`, `CallOk`, `Conforms`, `conforming_effect_granted` |
 | X13 | **Signer identity**: every `kid` is a resolvable key id whose controller is a party, and the verifier checks that the controller is the party the object says acted, as well as the role. For a person without a DID, the HRIS attests the key as a fact at `hris:person/<id>/keys/<kid>` (X3). | A v0.2 proof names a key, not a party, and §4.1 leaves key-to-party binding to deployments. Nothing ties `h-1` to H. | — (chain layer, not yet modelled) |
@@ -226,7 +226,7 @@ Signature: sig1=:…:
 
 { "interview": "ats:interview/i-354",
   "amep_packet_ref": "pkt-1",
-  "fact_refs": ["f-1", "f-2", "f-3", "f-4", "f-5", "f-6", "f-7", "f-8", "f-10", "f-9"] }
+  "fact_refs": ["f-1", "f-3", "f-4", "f-5", "f-7", "f-8"] }
 ```
 
 ### 4.4 Facts as VC 2.0 credentials
@@ -281,9 +281,12 @@ principal, and issues:
     "views": {                                                 // EXT X9
       "FreeBusy|free":     { "base": "calendar:FreeBusy", "keep": { "free": null } },
       "Employee|calendar": { "base": "hris:Employee",     "keep": { "calendar": "FreeBusy|free" } },
-      "Person|name":       { "base": "hris:Person",       "keep": { "name": null } } },
+      "Person|name":       { "base": "hris:Person",       "keep": { "name": null } },
+      "Employee|level,calendar": { "base": "hris:Employee",
+                                   "keep": { "level": null, "calendar": "FreeBusy|free" } } },
     "typing": { "ats:Interview.interviewer": "Employee|calendar",
-                "ats:Application.candidate": "Person|name" },
+                "ats:Application.candidate": "Person|name",
+                "ats:Requisition.panel":     "Employee|level,calendar" },
     "ceiling": "external_send",
     "nbf": 0, "exp": 5000, "depth": 1 },
   "task": { "req": "ats:requisition/req-1042",                 // EXT X7
@@ -302,6 +305,11 @@ Precondition for H to issue it: `req-1042/owner = H`, as fact f-0.
 ```
 
 ### Steps 2–3: A reads the applications and creates i-354
+
+H asked for a shortlisted candidate. Like "not an executive" (step 5), that is
+H's instruction in the prompt, not authority, and it is A's to apply: A chooses
+the application, reading each one's stage (f-2 for a-778) under m-1. B is given
+one interview and never needs the stage.
 
 A's invocations are under m-1. Step 2 is a `read` of
 `["ats:requisition/req-1042", "applications"]`, and its effect records
@@ -330,20 +338,24 @@ H signs it. By signing, H approves exactly what A proposed (decided 2026-11-29):
   "delegate": "did:aria:acme.example:scheduling-agent",         // v0.2, required by EXT X15
   "proposal": "sha256(canon(p-1))",                             // EXT X14
   "claims": {
-    "actions": ["ats.interview.write", "calendar.read", "hris.read",
+    "actions": ["ats.read", "ats.interview.write", "calendar.read", "hris.read",
                 "communication.send_to_subject", "calendar.book"],
     "resources": [["ats:requisition/req-1042", "applications", "ats:application/a-778",
                    "interviews", "ats:interview/i-354", "**"],   // EXT X2
                   ["ats:requisition/req-1042", "applications", "ats:application/a-778",
-                   "candidate"]],                              // the reference itself
+                   "candidate"],                               // the reference itself
+                  ["ats:requisition/req-1042", "panel"]],      // who is on it, to choose from
     "data": ["pii(candidate)->candidate", "name(interviewer)->candidate",   // EXT X6
              "ref:resume(candidate)->interviewer"],
     "views": {                                                 // EXT X9
       "FreeBusy|free":     { "base": "calendar:FreeBusy", "keep": { "free": null } },
       "Employee|calendar": { "base": "hris:Employee",     "keep": { "calendar": "FreeBusy|free" } },
-      "Person|name":       { "base": "hris:Person",       "keep": { "name": null } } },
+      "Person|name":       { "base": "hris:Person",       "keep": { "name": null } },
+      "Employee|level,calendar": { "base": "hris:Employee",
+                                   "keep": { "level": null, "calendar": "FreeBusy|free" } } },
     "typing": { "ats:Interview.interviewer": "Employee|calendar",
-                "ats:Application.candidate": "Person|name" },
+                "ats:Application.candidate": "Person|name",
+                "ats:Requisition.panel":     "Employee|level,calendar" },
     "ceiling": "external_send",
     "exp": 4000, "depth": 0 },
   "proof": { "kid": "h-1", "alg": "Ed25519", "sig": "…" } }
@@ -360,7 +372,23 @@ the expiry is earlier and the depth smaller. Each view fits the registered schem
 (a kept field exists on the base; a kept reference names a view of its target).
 In Lean, `(delegation task a778 i354 4000).Narrows (mandate task)`.
 
-### Step 5: B sets the interviewer
+### Step 5: B chooses and sets the interviewer
+
+B first reads the panel (`ats.read` on `["ats:requisition/req-1042", "panel"]`),
+then each member's level and free time through the panel's view,
+`Employee|{level, calendar : FreeBusy|{free}}`, starting at the member's panel
+entry (`via: ["ats:requisition/req-1042", "panel", "hris:employee/v-345"]`, with
+the ATS's entry f-5 as the first hop). The HRIS answers the level read with f-6.
+
+H also told A not to choose an executive. That instruction is in the prompt, not
+in m-1 or d-1: it is not authority, and the PEP does not enforce it. B reads the
+levels so that it can apply it, and the record shows whether it did: f-6, read by
+B before i-1, says v-345 is `staff`. Had B chosen v-901, the record would show it
+read v-901's `executive` and set it anyway. Whether the instruction was passed
+from H to A to B is what an X18 intent on the chain, and AMEP's `purpose` (kept
+under ⊑ when the parent binds one), would make checkable; whether B applied it is
+for an auditor to judge from the facts. A later version could carry it as a
+caveat.
 
 ```jsonc
 { "id": "i-1", "kind": "invocation", "authority_ref": "d-1", "interpretation_ref": "a-ats",
@@ -369,7 +397,7 @@ In Lean, `(delegation task a778 i354 4000).Narrows (mandate task)`.
     "resource": [ "ats:requisition/req-1042", "applications", "ats:application/a-778",
                   "interviews", "ats:interview/i-354", "interviewer" ],          // EXT X2
     "effect": "write_shared" },
-  "fact_refs": ["f-5", "f-6"],                                   // EXT X5: on the panel, not executive
+  "fact_refs": ["f-5"],                                          // EXT X5: on the panel
   "actor_proof": { "kid": "b-holder", "alg": "Ed25519", "sig": "…" },   // EXT X16: B itself
   "proof": { "kid": "host-b", "alg": "Ed25519", "sig": "…" } }
 
@@ -483,7 +511,9 @@ No agent invocation is involved, and the model never handles the slot.
 
 ### Step 10: B books, by naming the record
 
-The facts B carries:
+The facts of the run. B's booking cites f-1, f-3, f-4, f-5, f-7 and f-8. f-2 is
+A's (steps 2–3), f-6 is B's read while choosing (step 5), and f-10 and f-9 are
+T's (step 11).
 
 ```jsonc
 // all "kind": "fact" (EXT X3), each with "proof": { "kid": <source key>, "alg": "Ed25519", "sig": "…" }
@@ -525,17 +555,21 @@ The invocation:
     "resource": [ "ats:requisition/req-1042", "applications", "ats:application/a-778",
                   "interviews", "ats:interview/i-354" ],
     "effect": "write_shared" },
-  "fact_refs": ["f-1", "f-2", "f-3", "f-4", "f-5", "f-6", "f-7", "f-8", "f-10", "f-9"],   // EXT X5
+  "fact_refs": ["f-1", "f-3", "f-4", "f-5", "f-7", "f-8"],   // EXT X5
   "derived_from": ["i-1", "i-2", "i-3"],
   "proof": { "kid": "host-b", "alg": "Ed25519", "sig": "…" } }
 ```
 
 ### Step 11: T creates the meeting
 
-The PEP erases the attestations (`BookingInput.call`) and calls T with two
-invitations: to q-1234, the slot and the interviewer's name (fact f-9,
-`hris:person/p-345/name`, the person f-10 says v-345 is); to v-345, the slot and a link to the interview
-(`[…, "ats:interview/i-354"]`). The interviewer's invitation carries none of the
+The PEP erases the attestations (`BookingInput.call`) and calls T with ids, not
+data: the interview, the slot, the candidate q-1234 and the interviewer v-345.
+T builds two invitations. To q-1234, the slot and the interviewer's name, which
+T looks up itself at the HRIS, under its own access: v-345's `person` (f-10),
+then that person's `name` (f-9). To v-345, the slot and a link to the interview
+(`[…, "ats:interview/i-354"]`). Neither B nor its PEP ever holds the name: d-1
+lets B cause the flow `name(interviewer)->candidate`, which T's contract
+declares, and T performs it. The interviewer's invitation carries none of the
 candidate's personal data.
 
 ```jsonc
@@ -547,6 +581,7 @@ candidate's personal data.
                  "ref:resume(candidate)->interviewer"],
     "t": 1501 },
   "booking_digest": "sha256(canon({attendees:[q-1234,v-345], start:1000, length:60}))",  // EXT X8
+  "fact_refs": ["f-10", "f-9"],                                  // the facts T relied on (as X5)
   "backend_receipt": "evt-9f2c",
   "proof": { "kid": "cal-1", "alg": "Ed25519", "sig": "…" } }
 ```
@@ -620,9 +655,9 @@ refuses it).
 | # | Substitution | Refused by |
 |---|---|---|
 | 1 | Another applicant's candidate fact (a-900) | f-1's path must be under a-778 |
-| 2 | Book under a rejected application (a-900 throughout) | f-2's value must be `shortlisted` |
+| 2 | Book under a rejected application (a-900 throughout) | d-1's resources: a-900's interviews are not under them |
 | 3 | An interviewer not on the panel (v-777), reusing v-345's panel fact | f-5's path must end in the interviewer's id |
-| 4 | An executive on the panel (v-901) | f-6's value must not be `executive` |
+| 4 | An executive on the panel (v-901) | Not refused, and should not be: H's instruction is in the prompt, not the authority. The record shows B read f-6 (step 5) |
 | 5 | A slot outside the window | `task.window` |
 | 6 | A slot the interviewer is not free for | f-8 must contain the slot |
 | 7 | Someone else's free/busy (v-777's) | f-8's path must start with f-7's value |
@@ -630,11 +665,12 @@ refuses it).
 | 9 | A grant for another interview (i-999) | the leaf's resource must be i-354's path |
 | 10 | Another requisition's task | `task.req = req` |
 | 11 | Expired facts | `now < exp` |
-| 12 | The level signed by the ATS, not the HRIS | `iss = "hris"` (X4) |
-| 13 | The stage fact placed at the interview, not the application | the exact path |
+| 12 | A panel entry whose value is not the entry's own id, to read someone else's level | the first hop's value must be the anchor's last segment |
+| 13 | A panel member's level read through the interview, where the view keeps only `calendar` | `Employee|calendar` |
 | 14 | A grant without `calendar.book` | the leaf's actions |
 
-In v0.2 alone, every one of these produces a packet whose AMEP checks pass: the
+In v0.2 alone, every one of these produces a packet whose AMEP checks pass (and
+4 should): the
 declared action and resource are within d-1, and nothing in the packet speaks to
 the arguments. Changing a signed value in place is a forgery, refused by the
 signature check (modelled as `SigOk`, not yet wired into `CanBook`).

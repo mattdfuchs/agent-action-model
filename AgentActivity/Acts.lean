@@ -73,10 +73,12 @@ instance (g : Grant) (a : String) (now : Time) : Decidable (g.Allows a now) := b
     if it writes a field rather than acting on the object as a whole. A grant
     holding the action permits it only on paths of that shape, so holding
     `calendar.book` over an interview's subtree does not permit booking its
-    `slot` field, or the candidate reference. -/
+    `slot` field, or the candidate reference.
+
+    No action applies to `slot`. The ATS writes it from q's reply (step 9), so
+    a grant over the interview cannot let an agent choose the slot for q. -/
 def actionTargets : List (String × String × Option String) := [
   ("ats.interview.write",           "Interview", some "interviewer"),
-  ("ats.interview.write",           "Interview", some "slot"),
   ("calendar.book",                 "Interview", none),
   ("communication.send_to_subject", "Interview", none)]
 
@@ -236,7 +238,8 @@ def emailer : Contract :=
 
 /-- T, for the booking: the candidate's invitation (their contact, and the
     interviewer's name) and the interviewer's (a link to the résumé). B gets the
-    event id. -/
+    event id. T looks up the interviewer's name itself, at the HRIS, so B causes
+    the `name(interviewer)->candidate` flow without ever holding the name. -/
 def calendarBook : Contract :=
   ⟨"a-cal@v3", "calendar.book", .write_shared,
    [piiToCandidate, nameToCandidate, resumeRefToInterviewer], []⟩
@@ -330,16 +333,18 @@ structure SetInterviewerInput where
   grant  : Grant
   chosen : Employee
   panel  : Signed Employee                -- req/panel/<chosen>       (ats)
-  level  : Signed Level                   -- <chosen>/level           (hris)
 deriving Repr, BEq
 
+/-- B may set an interviewer on the requisition's panel. H's instruction not to
+    choose an executive is not here: it is in the prompt, not the authority. B
+    reads each panel member's level through the panel's view to apply it, and
+    whether it did is for the record to show, not for the PEP to decide
+    (working notes, 2026-12-02). -/
 def CanSetInterviewer (i : SetInterviewerInput) : Prop :=
   i.grant.Permits "ats.interview.write" (i.target.ivPath ++ ["interviewer"]) i.now ∧
   EffectClass.write_shared.Within i.grant.ceiling ∧
   At i.panel "ats" "Employee" [i.target.req.id, "panel", i.chosen.id] i.now ∧
-  i.panel.value = i.chosen ∧
-  At i.level "hris" "Level" [i.chosen.id, "level"] i.now ∧
-  i.level.value ≠ .executive
+  i.panel.value = i.chosen
 
 instance (i : SetInterviewerInput) : Decidable (CanSetInterviewer i) := by
   unfold CanSetInterviewer; exact inferInstance
@@ -376,20 +381,39 @@ def follow (vs : List View) (now : Time) : View → String → List (Signed Stri
       | some w => hopOk now h [id, k.1] w.base && follow vs now w h.value hs read
       | none => false
 
+/-- The reference field an anchor names, as its owner's type and the field, and
+    for one element of a list of references, that element's id: `<owner>/<field>`
+    for a single reference (`…/i-354/interviewer`), `<owner>/<field>/<id>` for an
+    element of a list (`req-1042/panel/hris:employee/v-345`). The first hop must
+    then be the signed reference at the anchor, and for a list element, the
+    element's own id. -/
+def refAnchor? (anchor : Path) : Option (String × String × Option String) :=
+  let refField (ty f : String) (many : Bool) :=
+    fields.any fun x => x.owner == ty && x.name == f && x.kind == .ref && x.many == many
+  let single := match anchor.getLast?, typeAt anchor.dropLast with
+    | some f, some ty => if refField ty f false then some (ty, f, none) else none
+    | _, _ => none
+  single.orElse fun _ =>
+    let pre := anchor.dropLast
+    match pre.getLast?, typeAt pre.dropLast, anchor.getLast? with
+    | some f, some ty, some e => if refField ty f true then some (ty, f, some e) else none
+    | _, _, _ => none
+
 /-- `read` is reached from the reference field at `anchor`, through the view the
     grant types that field with: the first hop is the signed reference at
     `anchor`, each later hop the signed reference at a kept field of the previous
     object, and `read` a kept field of the last. -/
 def Grant.reaches (g : Grant) (now : Time) (anchor : Path) (hops : List (Signed String))
     (read : Path) : Bool :=
-  match anchor.getLast?, typeAt anchor.dropLast, hops with
-  | some f, some ty, h :: hs =>
+  match refAnchor? anchor, hops with
+  | some (ty, f, elem), h :: hs =>
     match g.typing.find? (fun r => r.owner == ty && r.field == f) with
     | some r => match View.lookup g.views r.view with
-      | some w => hopOk now h anchor w.base && follow g.views now w h.value hs read
+      | some w => hopOk now h anchor w.base && elem.all (· == h.value) &&
+          follow g.views now w h.value hs read
       | none => false
     | none => false
-  | _, _, _ => false
+  | _, _ => false
 
 structure ReadInput where
   now    : Time
@@ -460,22 +484,20 @@ structure BookingInput where
   task      : Task
   grant     : Grant
   candidate : Signed Person               -- appPath/candidate        (ats)
-  stage     : Signed Stage                -- appPath/stage            (ats)
   slot      : Signed Interval             -- ivPath/slot              (ats, written on q's reply)
   panel     : Signed Employee             -- req/panel/<interviewer>  (ats)
-  level     : Signed Level                -- <interviewer>/level      (hris)
-  person    : Signed Person               -- <interviewer>/person     (hris)
-  name      : Signed String               -- <person>/name            (hris)
   chain     : FreeChain
   tool      : Contract                    -- T's contract
 deriving Repr, BEq
 
-/-- What the PEP sends T, built from the signed values only. -/
+/-- What the PEP sends T, built from the signed values only: ids, not data. T
+    resolves the interviewer's name (the employment's `person`, then that
+    person's `name`, both from the HRIS) when it builds the candidate's
+    invitation, under its own access to the HRIS. Neither B nor the PEP sees it. -/
 structure BookingCall where
   interview     : Interview
   slot          : Interval
   candidate     : Person            -- invited; gets the slot and the interviewer's name
-  interviewerName : String
   interviewer   : Employee          -- invited; gets the slot and a link to the interview
   link          : Path
 deriving Repr, BEq
@@ -483,7 +505,7 @@ deriving Repr, BEq
 def BookingInput.interviewer (i : BookingInput) : Employee := i.chain.interviewer.value
 
 def BookingInput.call (i : BookingInput) : BookingCall :=
-  ⟨i.target.iv, i.slot.value, i.candidate.value, i.name.value, i.interviewer, i.target.ivPath⟩
+  ⟨i.target.iv, i.slot.value, i.candidate.value, i.interviewer, i.target.ivPath⟩
 
 def BookingInput.bindings (i : BookingInput) : Bindings i.target i.now :=
   ⟨bind? i.target i.now .candidate i.candidate,
@@ -496,17 +518,12 @@ def CanBook (i : BookingInput) : Prop :=
   CallOk i.tool "calendar.book" i.grant i.target i.now ∧
   i.tool.RolesBound i.bindings ∧
   i.task.req = i.target.req ∧
-  -- the application
-  At i.stage "ats" "Stage" (i.target.appPath ++ ["stage"]) i.now ∧
-  i.stage.value = .shortlisted ∧
-  -- the interviewer's free time, and not an executive (the mandate's deny);
-  -- the roles themselves are checked by binding them (`RolesBound`)
+  -- (not the application's stage: "shortlisted" is H's instruction to A, who
+  -- chose the application; B does not need to know)
+  -- the interviewer's free time; the roles themselves are checked by binding
+  -- them (`RolesBound`)
   i.chain.Ok i.target i.now ∧
-  At i.level "hris" "Level" [i.interviewer.id, "level"] i.now ∧
-  i.level.value ≠ .executive ∧
-  -- the interviewer's name: the employment's person, then that person's name
-  At i.person "hris" "Person" [i.interviewer.id, "person"] i.now ∧
-  At i.name "hris" "Name" [i.person.value.id, "name"] i.now ∧
+  -- (not the interviewer's name: T looks it up, see `BookingCall`)
   -- the slot q chose, as the ATS recorded it
   At i.slot "ats" "Interval" (i.target.ivPath ++ ["slot"]) i.now ∧
   SlotOk i.task i.chain.free.value i.slot.value

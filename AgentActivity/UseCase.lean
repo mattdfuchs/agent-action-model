@@ -24,7 +24,10 @@ set_option linter.unusedSimpArgs false
 0. The issuer signs mandate m-1 for A, and H confirms it.
 1. H gives A the task: req-1042, window W, length L. Precondition:
    `req-1042/owner = H`, attested by the ATS.
-2. A reads `req-1042/applications` and finds a-778, shortlisted.
+2. A reads `req-1042/applications` and finds a-778, shortlisted. "Shortlisted" is
+   H's instruction to A, who chooses the application; like "not an executive",
+   it is in the prompt, not the authority, and the record shows whether A applied
+   it (A read the stage, f-2). B is given one interview and never sees it.
 3. A creates i-354 under `a-778/interviews`.
 4. A proposes delegation d-1 to B, scoped to i-354, and H signs it.
 5. B sets `i-354/interviewer := v-345` (`CanSetInterviewer`).
@@ -37,7 +40,8 @@ set_option linter.unusedSimpArgs false
 9. q replies through the handle, choosing a slot s. The ATS writes
    `i-354/slot := s`. The model never handles the slot.
 10. B books by naming the record (`CanBook`).
-11. T creates the meeting. q's invitation has the slot and the interviewer's name;
+11. T creates the meeting. q's invitation has the slot and the interviewer's name,
+    which T looks up itself at the HRIS (B never holds it);
     v-345's has the slot and a link to the interview.
 12. v-345 follows the link and the ATS shows a-778's résumé (`CanOpenResume`),
     under v-345's own authority. B never reads it.
@@ -136,14 +140,14 @@ Every fact is well placed, and resolving its path in `w0` returns its value:
 
 /-! ## The correct run, one input per act -/
 
-def step5 : SetInterviewerInput := ⟨200, tgt, d1, v345, fPanel, fLevel⟩
+def step5 : SetInterviewerInput := ⟨200, tgt, d1, v345, fPanel⟩
 def step6 : ReadInput :=
   ⟨300, d1, tgt.ivPath ++ ["interviewer"], [fInterviewer.ref, fCalendar.ref], [cal345.id, "free"]⟩
 def step6' : ReadInput :=
   ⟨300, d1, tgt.appPath ++ ["candidate"], [fCandidate.ref], [q1234.id, "name"]⟩
 def step7 : OfferInput := ⟨400, tgt, task, d1, fCandidate, chain, [s, ⟨1500, 1560⟩], emailer⟩
 def step10 : BookingInput :=
-  ⟨1500, tgt, task, d1, fCandidate, fStage, fSlot, fPanel, fLevel, fPerson, fName, chain, calendarBook⟩
+  ⟨1500, tgt, task, d1, fCandidate, fSlot, fPanel, chain, calendarBook⟩
 def step12 : OpenResumeInput :=
   ⟨1600, v345, tgt.ivPath, tgt, fInterviewer, fPanel, tgt.appPath ++ ["resume"]⟩
 
@@ -170,7 +174,7 @@ the correct run would be refused at step 6. -/
 
 /-! ### What T receives, and what each invitation releases -/
 
-#guard step10.call == ⟨i354, s, q1234, "Vera Lindqvist", v345, tgt.ivPath⟩
+#guard step10.call == ⟨i354, s, q1234, v345, tgt.ivPath⟩
 -- by the tools' contracts, instantiated with the call's bindings
 #guard step10.sends ==
   [⟨q1234.id, [piiToCandidate]⟩, ⟨q1234.id, [nameToCandidate]⟩, ⟨v345.id, [resumeRefToInterviewer]⟩]
@@ -189,13 +193,10 @@ signed value in place is a forgery, caught by `SigOk`, not yet checked. -/
 -- Step 5
 -- An interviewer not on the panel: v-777, with v-345's panel fact.
 #guard !decide (CanSetInterviewer { step5 with chosen := v777 })
--- An executive on the panel.
-#guard !decide (CanSetInterviewer
-  { step5 with chosen := v901, panel := fact [r1042.id, "panel", v901.id] "Employee" v901 "ats",
-               level := fact [v901.id, "level"] "Level" Level.executive "hris" })
--- The level signed by the ATS, not the HRIS.
-#guard !decide (CanSetInterviewer
-  { step5 with level := fact [v345.id, "level"] "Level" Level.staff "ats" })
+-- An executive on the panel is within the authority. H's instruction against it
+-- is in the prompt; the record shows whether B applied it.
+#guard decide (CanSetInterviewer
+  { step5 with chosen := v901, panel := fact [r1042.id, "panel", v901.id] "Employee" v901 "ats" })
 -- Another interview's interviewer field: outside d-1.
 #guard !decide (CanSetInterviewer { step5 with target := { tgt with iv := i999 } })
 
@@ -211,16 +212,38 @@ signed value in place is a forgery, caught by `SigOk`, not yet checked. -/
 -- A calendar reference the HRIS did not sign.
 #guard !decide (CanRead
   { step6 with hops := [fInterviewer.ref, (fact [v345.id, "calendar"] "FreeBusy" cal345 "ats").ref] })
--- Starting at a reference d-1 does not type: the panel.
-#guard !decide (CanRead
+-- Through the panel (step 5, choosing): a member's free time and level, through
+-- `Employee|{level, calendar : FreeBusy|{free}}`, from their panel entry.
+#guard decide (CanRead
   { step6 with anchor := [r1042.id, "panel", v345.id], hops := [fPanel.ref, fCalendar.ref] })
+#guard decide (CanRead
+  { step6 with anchor := [r1042.id, "panel", v345.id], hops := [fPanel.ref],
+               read := [v345.id, "level"] })
+-- ... but not their person, which the panel's view does not keep.
+#guard !decide (CanRead
+  { step6 with anchor := [r1042.id, "panel", v345.id], hops := [fPanel.ref],
+               read := [v345.id, "person"] })
+-- A panel entry whose value is not the entry's own id.
+#guard !decide (CanRead
+  { step6 with anchor := [r1042.id, "panel", v345.id],
+               hops := [(fact [r1042.id, "panel", v345.id] "Employee" v901 "ats").ref, fCalendar.ref] })
+-- The interviewer's level, through the interview: `Employee|calendar` does not keep it.
+#guard !decide (CanRead { step6 with hops := [fInterviewer.ref], read := [v345.id, "level"] })
+-- Starting at a reference d-1 does not cover: the requisition's owner.
+#guard !decide (CanRead
+  { step6 with anchor := [r1042.id, "owner"], hops := [(fact [r1042.id, "owner"] "Person" H "ats").ref],
+               read := [H.id, "name"] })
 -- Without the view on `interviewer`, the read is refused.
 #guard !decide (CanRead { step6 with grant := { d1 with typing := [candidateTyping] } })
--- A plain owned read needs no view, only the action: the interview's slot.
-#guard !decide (CanRead { step6 with hops := [], read := tgt.ivPath ++ ["slot"] })
-#guard decide (CanRead
-  { step6 with grant := { d1 with actions := "ats.read" :: d1.actions },
+-- A plain owned read needs no view, only the action: the interview's slot, and
+-- the panel itself (who is on it).
+#guard decide (CanRead { step6 with hops := [], read := tgt.ivPath ++ ["slot"] })
+#guard decide (CanRead { step6 with hops := [], read := [r1042.id, "panel"] })
+#guard !decide (CanRead
+  { step6 with grant := { d1 with actions := d1.actions.erase "ats.read" },
                hops := [], read := tgt.ivPath ++ ["slot"] })
+-- Owned, but not covered: the application's stage.
+#guard !decide (CanRead { step6 with hops := [], read := tgt.appPath ++ ["stage"] })
 
 -- Step 6′
 -- The candidate's email address: not in `Person|{name}`.
@@ -253,29 +276,17 @@ signed value in place is a forgery, caught by `SigOk`, not yet checked. -/
   { step7 with chain := { chain with free := fact [cal777.id, "free"] "Interval" [⟨900, 2000⟩] "calendar" } })
 
 -- Step 10
--- Book under a rejected application (a-900 throughout).
-#guard !decide (CanBook
-  { step10 with target := { tgt with app := a900 },
-                stage := fact ([r1042.id, "applications", a900.id, "stage"]) "Stage" Stage.rejected "ats" })
+-- Book under another application (a-900, rejected): d-1 covers a-778's interview only.
+#guard !decide (CanBook { step10 with target := { tgt with app := a900 } })
 -- A slot of the wrong length.
 #guard !decide (CanBook
   { step10 with slot := fact (tgt.ivPath ++ ["slot"]) "Interval" (⟨1000, 1090⟩ : Interval) "ats" })
--- The stage fact placed at the interview, not the application.
-#guard !decide (CanBook
-  { step10 with stage := fact (tgt.ivPath ++ ["stage"]) "Stage" Stage.shortlisted "ats" })
 -- Another requisition's task.
 #guard !decide (CanBook { step10 with task := { task with req := r2000 } })
 -- Expired facts.
 #guard !decide (CanBook { step10 with now := 5000 })
--- Another person's name: p-777's, with the HRIS fact that v-345 is p-345.
-#guard !decide (CanBook
-  { step10 with name := fact [p777.id, "name"] "Name" "Ines Duarte" "hris" })
--- The employment's person signed by the ATS, not the HRIS.
-#guard !decide (CanBook
-  { step10 with person := fact [v345.id, "person"] "Person" p345 "ats" })
--- The name placed on the employment, where the schema has no such field.
-#guard !decide (CanBook
-  { step10 with name := fact [v345.id, "name"] "Name" "Vera Lindqvist" "hris" })
+-- (The interviewer's name is T's to look up, not B's to supply; a name placed on
+-- the employment, where the schema has no such field, is not a well-placed fact.)
 #guard !(fact [v345.id, "name"] "Name" "Vera Lindqvist" "hris").WellPlaced
 -- A grant without `calendar.book`.
 #guard !decide (CanBook { step10 with grant := { d1 with actions := ["ats.interview.write"] } })
@@ -360,7 +371,8 @@ def nothingOf : View := ⟨"Person|", "Person", []⟩
 /-- The mandate, with the candidate seen as far as name and phone. -/
 def mandatePhone : Claims :=
   { mandate task with views := namePhone :: taskViews,
-                      typing := [interviewerTyping, ⟨"Application", "candidate", "Person|name,phone"⟩] }
+                      typing := [interviewerTyping, ⟨"Application", "candidate", "Person|name,phone"⟩,
+                                 panelTyping] }
 
 #guard decide mandatePhone.WellTyped
 #guard decide (View.Sub taskViews mandatePhone.views nameOnly namePhone)

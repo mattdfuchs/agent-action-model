@@ -11,8 +11,15 @@ A delegation is checked two ways.
   `Delegation parent` makes it a type. It is a universal property: every act the
   delegation permits, the mandate permits.
 - **Doable**: it can derive its task. There is a run, in the world as the systems
-  of record describe it, whose every act passes its goal. This is an existential
-  property, and the only evidence for it is a witness: the run itself.
+  of record describe it, whose every act passes its goal, and in which every fact
+  an act relies on is one the delegate could read under the delegation. This is
+  an existential property, and the only evidence for it is a witness: the run
+  itself.
+
+The second half matters. Without it, a run takes its facts as given, and a
+delegation passes even when no one it authorizes could have obtained them. The
+first d-1 did: B relied on the panel, the interviewer's level and the
+application's stage, and could read none of them.
 
 The first check alone is not enough. A delegation that permits nothing permits
 nothing outside its mandate, so it narrows vacuously. It is a value of
@@ -97,12 +104,14 @@ theorem no_coverage_refuses_every_act (g : Grant) (hg : ∀ p, ¬ g.Covers p) :
 
 /-! ## Doable: a run that passes, in the world -/
 
-/-- B's acts, one input each. -/
+/-- B's acts, one input each, and the reads by which B obtained the facts they
+    rely on. -/
 structure Run where
   set   : SetInterviewerInput
   read  : ReadInput
   offer : OfferInput
   book  : BookingInput
+  gets  : List ReadInput
 
 /-- The run is under grant `g`, on target `t`, and hangs together: it books the
     interviewer it set, offers against the free time it books against, and reads
@@ -124,25 +133,63 @@ instance (r : Run) : Decidable r.Passes := by
 def FreeChain.agrees (w : World) (c : FreeChain) : Bool :=
   w.agrees c.interviewer && w.agrees c.calendar && w.agrees c.free
 
+def FreeChain.paths (c : FreeChain) : List Path := [c.interviewer.path, c.calendar.path, c.free.path]
+
+/-- The paths of the facts the run's acts rely on. -/
+def Run.factPaths (r : Run) : List Path :=
+  [r.set.panel.path] ++ r.read.hops.map (·.path) ++
+  [r.offer.candidate.path] ++ FreeChain.paths r.offer.chain ++
+  [r.book.candidate.path, r.book.slot.path, r.book.panel.path] ++ FreeChain.paths r.book.chain
+
+/-- Every fact the run relies on was obtainable: some read in `gets`, under `g`,
+    reads its path and passes. -/
+def Run.Obtained (r : Run) (g : Grant) : Prop :=
+  ∀ p ∈ r.factPaths, ∃ q ∈ r.gets, (q.grant == g) = true ∧ q.read = p ∧ CanRead q
+
+instance (r : Run) (g : Grant) : Decidable (r.Obtained g) := by
+  unfold Run.Obtained; exact inferInstance
+
 /-- Every fact the run cites is what the world holds. -/
 def Run.Agrees (r : Run) (w : World) : Bool :=
-  w.agrees r.set.panel && w.agrees r.set.level &&
+  r.gets.all (·.hops.all w.agrees) &&
+  w.agrees r.set.panel &&
   r.read.hops.all w.agrees &&
   w.agrees r.offer.candidate && FreeChain.agrees w r.offer.chain &&
-  w.agrees r.book.candidate && w.agrees r.book.stage && w.agrees r.book.slot &&
-  w.agrees r.book.panel && w.agrees r.book.level && w.agrees r.book.person &&
-  w.agrees r.book.name && FreeChain.agrees w r.book.chain
+  w.agrees r.book.candidate && w.agrees r.book.slot &&
+  w.agrees r.book.panel && FreeChain.agrees w r.book.chain
 
 /-- Grant `g` can accomplish the task on target `t` in world `w`. -/
 def Doable (g : Grant) (t : Target) (w : World) : Prop :=
-  ∃ r : Run, r.Under g t ∧ r.Passes ∧ r.Agrees w = true
+  ∃ r : Run, r.Under g t ∧ r.Passes ∧ r.Obtained g ∧ r.Agrees w = true
+
+/-- How B obtains each fact: the panel entry, the interview's `interviewer` and
+    `slot`, and the application's `candidate` by owned reads; the interviewer's
+    `calendar` and its free time through `Employee|calendar`. -/
+def owned (now : Time) (p : Path) : ReadInput := ⟨now, d1, p, [], p⟩
+
+def gets : List ReadInput := [
+  owned 150 fPanel.path,
+  owned 250 fInterviewer.path,
+  ⟨250, d1, tgt.ivPath ++ ["interviewer"], [fInterviewer.ref], fCalendar.path⟩,
+  step6,
+  owned 150 fCandidate.path,
+  owned 1400 fSlot.path]
 
 /-- The correct run of `UseCase.lean`. -/
-def correctRun : Run := ⟨step5, step6, step7, step10⟩
+def correctRun : Run := ⟨step5, step6, step7, step10, gets⟩
 
 /-- d-1 is doable in `w0`: the correct run is the witness. -/
 theorem d1_doable : Doable d1 tgt w0 :=
-  ⟨correctRun, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by decide +kernel, by decide +kernel⟩
+  ⟨correctRun, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by decide +kernel,
+   by decide +kernel, by decide +kernel⟩
+
+/-- d-1 as first written, without `ats.read`: B could read none of the ATS's facts
+    it relies on (the panel entry, the interview's fields, the candidate). The
+    same acts pass; the facts are not obtainable. -/
+def d1NoRead : Grant := { d1 with actions := d1.actions.erase "ats.read" }
+
+#guard !decide ({ correctRun with gets := gets.map fun (q : ReadInput) => { q with grant := d1NoRead } }.Obtained
+  d1NoRead)
 
 /-- A grant that covers nothing is doable in no world, on no target. -/
 theorem not_doable_of_no_coverage (g : Grant) (hg : ∀ p, ¬ g.Covers p) (t : Target) (w : World) :

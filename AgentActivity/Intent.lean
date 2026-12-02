@@ -13,7 +13,9 @@ The intent is the **task**. The AMEP grants are
 generated from it, and the dependent types below say what a result inside the
 intent is. The LLM cannot substitute anything outside them:
 - the candidate is the one on an application of req-1042;
-- the interviewer is on req-1042's panel and not an executive;
+- the interviewer is on req-1042's panel (H's further instruction, not an
+  executive, is in the prompt, not the authority: B reads each panel member's
+  level to apply it, and the record shows whether it did);
 - the slot is inside W, of length L, and inside the interviewer's free time;
 - every message's recipient is derived from the record, and what it may contain
   is fixed by its type: the interviewer gets a link, never the candidate's data.
@@ -45,10 +47,11 @@ intent is. The LLM cannot substitute anything outside them:
 ```json
 { "id": "d-1", "kind": "delegation", "parent": "m-1",
   "claims": {
-    "actions":   ["ats.interview.write", "calendar.read", "hris.read",
+    "actions":   ["ats.read", "ats.interview.write", "calendar.read", "hris.read",
                   "communication.send_to_subject", "calendar.book"],
     "resources": ["ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/**",
-                  "ats:requisition/req-1042/applications/ats:application/a-778/candidate"],
+                  "ats:requisition/req-1042/applications/ats:application/a-778/candidate",
+                  "ats:requisition/req-1042/panel"],
     "data":      ["pii(candidate)->candidate", "name(interviewer)->candidate",
                   "ref:resume(candidate)->interviewer"],
     "ceiling": "external_send", "exp": 90, "depth": 0 } }
@@ -278,13 +281,18 @@ def Delegation (parent : Claims) := { c : Claims // c.Narrows parent ∧ c.WellT
 def freeOnly : View := ⟨"FreeBusy|free", "FreeBusy", [("free", none)]⟩
 def calendarOnly : View := ⟨"Employee|calendar", "Employee", [("calendar", some "FreeBusy|free")]⟩
 def nameOnly : View := ⟨"Person|name", "Person", [("name", none)]⟩
+/-- A panel member, as B sees them when choosing: their level (to apply H's
+    instruction) and their free time, nothing else of the employment. -/
+def panelMember : View :=
+  ⟨"Employee|level,calendar", "Employee", [("level", none), ("calendar", some "FreeBusy|free")]⟩
 
-def taskViews : List View := [freeOnly, calendarOnly, nameOnly]
+def taskViews : List View := [freeOnly, calendarOnly, nameOnly, panelMember]
 
 def interviewerTyping : RefView := ⟨"Interview", "interviewer", "Employee|calendar"⟩
 def candidateTyping : RefView := ⟨"Application", "candidate", "Person|name"⟩
+def panelTyping : RefView := ⟨"Requisition", "panel", "Employee|level,calendar"⟩
 
-def taskTyping : List RefView := [interviewerTyping, candidateTyping]
+def taskTyping : List RefView := [interviewerTyping, candidateTyping, panelTyping]
 
 /-- The interview's path: the resource B's delegation names. -/
 def interviewPath (r : Requisition) (a : Application) (i : Interview) : Path :=
@@ -303,10 +311,12 @@ def mandate (t : Task) : Claims where
   typing    := taskTyping
 
 def delegation (t : Task) (a : Application) (i : Interview) (exp : Time) : Claims where
-  actions   := ["ats.interview.write", "calendar.read", "hris.read",
+  actions   := ["ats.read", "ats.interview.write", "calendar.read", "hris.read",
                 "communication.send_to_subject", "calendar.book"]
-  -- the interview's subtree, and the application's candidate reference
-  resources := [interviewPath t.req a i, [t.req.id, "applications", a.id, "candidate"]]
+  -- the interview's subtree, the application's candidate reference, and the
+  -- requisition's panel (to choose from)
+  resources := [interviewPath t.req a i, [t.req.id, "applications", a.id, "candidate"],
+                [t.req.id, "panel"]]
   data      := taskFlows
   ceiling   := .external_send
   exp       := exp
@@ -322,8 +332,6 @@ def ReqOf (w : World) (t : Task) := { r : RequisitionNode // r ∈ w.requisition
 /-- An application of `r`: owned by construction. -/
 def AppOf (r : RequisitionNode) := { a : ApplicationNode // a ∈ r.applications }
 
-def World.levelOf (w : World) (e : Employee) : Option Level :=
-  (w.employees.find? (·.id == e)).map (·.level)
 
 /-- `e`'s free time, through the HRIS reference to T's record. -/
 def World.freeOf (w : World) (e : Employee) : List Interval :=
@@ -337,8 +345,7 @@ def World.freeOf (w : World) (e : Employee) : List Interval :=
     must come from. -/
 structure InterviewSpec (w : World) (t : Task) (r : ReqOf w t) (a : AppOf r.val) where
   node        : { iv : InterviewNode // iv ∈ a.val.interviews }
-  shortlisted : a.val.stage = .shortlisted
-  interviewer : { e : Employee // e ∈ r.val.panel ∧ ∃ l, w.levelOf e = some l ∧ l ≠ .executive }
+  interviewer : { e : Employee // e ∈ r.val.panel }
   slot        : { s : Interval // s.Within t.window ∧ s.stop - s.start = t.length ∧
                                   ∃ f ∈ w.freeOf interviewer.val, s.Within f }
 

@@ -10,7 +10,7 @@ This builds on the delegation-continuity use case in AMEP
 that translates directly to AMEP and ARIA, and that constrains the agents so they
 cannot substitute anything outside the intent:
 - the wrong candidate;
-- an interviewer not on the panel, or an executive;
+- an interviewer not on the panel;
 - a slot outside the window, or one the interviewer is not free for;
 - a message to anyone but the intended recipient, or carrying data they may not
   have.
@@ -27,8 +27,10 @@ The scenario is the one in AMEP's `USE-CASE.md`: the HR lead H authorizes the
 hiring agent A, A hands interview scheduling to the scheduling agent B, and B
 writes to the company calendar T, for req-1042. The mandate is valid until
 t=100 and the delegation until t=90. H's exclusion of executives (in the use
-case, a deny on executive calendars) becomes a condition on B's acts: the
-interviewer must not be an executive, as the HRIS attests. This example extends it: B chooses an interviewer from the panel,
+case, a deny on executive calendars) is treated here as H's instruction in the
+prompt, not as authority: B reads each panel member's level to apply it, and the
+record shows whether it did (`aria-amep.md` §5, step 5). This example extends the
+use case: B chooses an interviewer from the panel,
 offers the candidate slots through an emailer, and books the meeting; and the
 candidate's and interviewer's personal data enter the picture.
 
@@ -37,9 +39,9 @@ The use case's five questions, and where each is answered here:
 | Question | Here |
 |---|---|
 | 1. Whose authority is B exercising? | The chain m-1 → d-1, which names B as its `delegate` (`aria-amep.md` §5). Who may sign a delegation, and the actor's own signature, are proposed as X15 and X16; they are written out, not modelled in the Lean. |
-| 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): actions, resources, flows, views, ceiling, expiry, depth. The executive deny is checked on every act that names an interviewer (`CanSetInterviewer`, `CanBook`). A general form of the deny, as a path to a condition, is proposed as X10 (not modelled). |
+| 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): actions, resources, flows, views, ceiling, expiry, depth. H's exclusion of executives is treated as an instruction in the prompt, not authority: whether it was passed on is what an intent on the chain (X18) and AMEP's `purpose` would make checkable, and whether B applied it is for the record to show (B reads the levels). Denies that are authority, as paths to a condition, are proposed as X10 (not modelled). |
 | 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller). Who may sign is X15 (written out only). |
-| 4. Did the effective scope grow along the chain? | `Narrows`, checked when the configuration is written: a widening delegation does not compile (`UseCase.lean`). `Doable.lean` adds the converse: a delegation can narrow correctly and still permit nothing. |
+| 4. Did the effective scope grow along the chain? | `Narrows`, checked when the configuration is written: a widening delegation does not compile (`UseCase.lean`). `Doable.lean` adds the converse: a delegation can narrow correctly and still permit nothing, or permit the acts while leaving the delegate unable to read the facts they rely on. |
 | 5. Had anything upstream been revoked when B acted? | **Not modelled.** Signed facts are trusted until they expire; revocation is left as a further extension (`aria-amep.md` §1). |
 
 The use case's open questions:

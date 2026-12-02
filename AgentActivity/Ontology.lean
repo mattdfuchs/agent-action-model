@@ -129,7 +129,8 @@ deriving Repr, BEq, DecidableEq
 
 /-! ## The nodes (the spec view: what is true) -/
 
-/-- `ats:interview/…`. `interviewer` and `slot` are filled in by B (steps 5 and 9). -/
+/-- `ats:interview/…`. B fills in `interviewer` (step 5); the ATS fills in `slot`
+    from q's reply (step 9). -/
 structure InterviewNode where
   id          : Ref .interview
   interviewer : Option (Ref .employee)
