@@ -9,9 +9,12 @@ H, the hiring manager and owner of req-1042, asks A: "schedule an interview for 
 shortlisted candidate on req-1042, with someone from the panel, inside window W,
 for L minutes." A delegates one interview to B.
 
-The intent is the **task**. The AMEP grants are
-generated from it, and the dependent types below say what a result inside the
-intent is. The LLM cannot substitute anything outside them:
+The intent is the **task**: H's request, as Lean. It is not a wire object. The
+AMEP claims are generated from it (`mandate`):
+its requisition is the root of the resources, its expiry the claims' `exp`, and its
+window and length a caveat (X7). The acts check the claims only. The dependent
+types below say what a result inside the intent is. The LLM cannot substitute
+anything outside them:
 - the candidate is the one on an application of req-1042;
 - the interviewer is on req-1042's panel (H's further instruction, not an
   executive, is in the prompt, not the authority: B reads each panel member's
@@ -23,14 +26,16 @@ intent is. The LLM cannot substitute anything outside them:
 ## AMEP
 
 The mandate m-1 and the delegation d-1 are written out in full in `aria-amep.md`
-§5, with the proposed extensions marked: resources as paths (X2), flows (X6), the
-task (X7), views and typing (X9). `mandate` and `delegation` below are the same
+§5, with the proposed extensions marked: AMEP 0.3's `grants` (§5.3) with
+resources as paths (X2), flows (X6),
+caveats (X7), views and typing (X9). `mandate` and `delegation` below are the same
 claims as Lean values.
 
-I1 checks the child against the parent (`Claims.Narrows`): every action and flow
-of the child is the parent's; every resource lies under a parent resource through
-owned edges; every reference the child types, the parent types, with a view the
-child's is a sub-view of; and the ceiling, the expiry and the depth do not grow.
+I1 checks the child against the parent (`Claims.Narrows`): each of the child's
+grants lies within one of the parent's (its actions are that grant's, its
+resources under that grant's resources); every flow of the child is the parent's; every reference the child types, the parent types, with a view the
+child's is a sub-view of; the child keeps every caveat of the parent's; and the
+ceiling, the expiry and the depth do not grow.
 
 ## ARIA
 
@@ -52,7 +57,10 @@ namespace AgentActivity
 
 /-! ## The task -/
 
-/-- What H asks for. -/
+/-- What H asks for: the model of the request, not a wire object. `mandate`
+    maps it to claims: `req` becomes the root of the resources, `exp` the claims'
+    expiry, and `window` and `length` a slot caveat (EXT X7). The acts never see
+    it; `ReqOf`, `InterviewSpec` and `Doable` use it to say what "done" means. -/
 structure Task where
   req    : Requisition
   window : Interval
@@ -199,23 +207,58 @@ def View.wellTyped (vs : List View) (v : View) : Bool :=
     | none => (fields.find? (fun x => x.owner == v.base && x.name == k.1)).isSome
     | some n => refTargets vs v.base k.1 n
 
-/-- An AMEP v0.2 claim set (§7), with resources as path prefixes (`pre/**`), and
-    the views through which its references are seen (EXT X9). -/
-structure Claims where
+/-- A caveat (EXT X7, a placeholder): a constraint on a value an act writes or
+    relies on, typed by the schema field it constrains (`on`). It only narrows:
+    a claim set without one constrains nothing there. The constraint language is
+    for the facts-layer profile; here there is one form, ordered comparisons on
+    an interval, the simplest form that still narrows decidably. Caveats are at claim
+    level, not inside a grant: AMEP 0.3.5 §5.3 makes a grant that is not exactly
+    `{actions, resources}` malformed. -/
+inductive Caveat
+  /-- `Interview.slot`: inside `within`, and `length` long. -/
+  | slot (within : Interval) (length : Int)
+deriving Repr, DecidableEq
+
+/-- The schema field a caveat constrains (owner type, field). -/
+def Caveat.on : Caveat → String × String
+  | .slot _ _ => ("Interview", "slot")
+
+/-- The slot `s` meets caveat `c`. -/
+def Caveat.AllowsSlot : Caveat → Interval → Prop
+  | .slot w l, s => s.Within w ∧ s.stop - s.start = l
+
+instance (c : Caveat) (s : Interval) : Decidable (c.AllowsSlot s) := by
+  cases c <;> unfold Caveat.AllowsSlot <;> exact inferInstance
+
+/-- One grant (AMEP 0.3 §5.3): its actions, on its resources, as path prefixes
+    (`pre/**`, EXT X2). A grant permits its actions on its own resources only. -/
+structure Grant where
   actions   : List String
   resources : List Path
+deriving Repr, BEq
+
+/-- An AMEP 0.3 claim set (§5.3): authority as a union of grants, with the views
+    through which its references are seen (EXT X9), and caveats (EXT X7). Caveats
+    are at claim level: §5.3 makes a grant that is not exactly
+    `{actions, resources}` malformed. Plain v0.2 `actions` and `resources` are
+    one grant. -/
+structure Claims where
+  grants    : List Grant
   data      : List Flow
   ceiling   : EffectClass  -- the highest effect class permitted
   exp       : Time
   depth     : Nat
   views     : List View
   typing    : List RefView
+  caveats   : List Caveat
 deriving Repr, BEq
 
-/-- The views have distinct names (`View.lookup` finds a view by name, so two
-    views under one name would make every typing that names it ambiguous), the
-    views fit the schema, and so does every typed reference. -/
+/-- The grants are well formed (§5.3: a non-empty list, each grant with non-empty
+    actions and resources), the views have distinct names (`View.lookup` finds a
+    view by name, so two views under one name would make every typing that names
+    it ambiguous), the views fit the schema, and so does every typed reference. -/
 def Claims.WellTyped (c : Claims) : Prop :=
+  (!c.grants.isEmpty && c.grants.all fun g => !g.actions.isEmpty && !g.resources.isEmpty) = true ∧
   (c.views.map (·.name)).Nodup ∧
   (c.views.all (View.wellTyped c.views) &&
    c.typing.all fun r => refTargets c.views r.owner r.field r.view) = true
@@ -223,24 +266,30 @@ def Claims.WellTyped (c : Claims) : Prop :=
 instance (c : Claims) : Decidable c.WellTyped := by
   unfold Claims.WellTyped; exact inferInstance
 
-/-- I1, as used here: the child's actions and flows are the parent's, its resources
-    lie under the parent's, its ceiling is no higher, its expiry is no later, its
-    depth is smaller, and each reference it types is typed by the parent with a
-    view its own is a sub-view of (`View.Sub`). (The full meet,
+/-- I1, as used here: each child grant lies within one parent grant (its actions
+    are that grant's, each of its resources under one of that grant's resources;
+    AMEP 0.3 §5.3, which may reject a child grant only the union of several parent
+    grants covers), the child's flows are the parent's, its ceiling is no higher, its expiry is no later, its
+    depth is smaller, each reference it types is typed by the parent with a
+    view its own is a sub-view of (`View.Sub`), and it keeps every caveat of the
+    parent's. That last rule is syntactic, a placeholder: the semantic one (a
+    child's window may lie inside its parent's) comes with the facts-layer
+    profile. (The full meet,
     with denies, `nbf` and `purpose`, is the algebra layer.) -/
 def Claims.Narrows (child parent : Claims) : Prop :=
-  (∀ a ∈ child.actions, a ∈ parent.actions) ∧
-  (∀ r ∈ child.resources, ∃ p ∈ parent.resources, p.isPrefixOf r) ∧
+  (∀ g ∈ child.grants, ∃ pg ∈ parent.grants,
+    (∀ a ∈ g.actions, a ∈ pg.actions) ∧ ∀ r ∈ g.resources, ∃ p ∈ pg.resources, p.isPrefixOf r) ∧
   (∀ f ∈ child.data, f ∈ parent.data) ∧
   child.ceiling.Within parent.ceiling ∧
   child.exp ≤ parent.exp ∧ child.depth < parent.depth ∧
-  (∀ r ∈ child.typing, ∃ r' ∈ parent.typing, RefView.subOf child.views parent.views r r' = true)
+  (∀ r ∈ child.typing, ∃ r' ∈ parent.typing, RefView.subOf child.views parent.views r r' = true) ∧
+  (∀ c ∈ parent.caveats, c ∈ child.caveats)
 
 instance (c p : Claims) : Decidable (c.Narrows p) := by
   unfold Claims.Narrows; exact inferInstance
 
 /-- A delegation from `parent`, checked when it is written: a claim set that does
-    not narrow `parent` (wider actions, resources, flows, views or ceiling, a later
+    not narrow `parent` (a grant within none of the parent's, wider flows, views or ceiling, a later
     expiry, no smaller depth), or whose views do not fit the schema, is not a value
     of this type. -/
 def Delegation (parent : Claims) := { c : Claims // c.Narrows parent ∧ c.WellTyped }
@@ -268,30 +317,45 @@ def interviewPath (r : Requisition) (a : Application) (i : Interview) : Path :=
   [r.id, "applications", a.id, "interviews", i.id]
 
 
+/-- The task's window and length, as a caveat. -/
+def taskCaveats (t : Task) : List Caveat := [.slot t.window t.length]
+
+/-- m-1: one grant, every action on the requisition's subtree (plain `actions`
+    and `resources` in AMEP). -/
 def mandate (t : Task) : Claims where
-  actions   := ["ats.read", "ats.interview.create", "ats.interview.write",
-                "calendar.read", "hris.read", "communication.send_to_subject", "calendar.book"]
-  resources := [[t.req.id]]
+  grants    := [⟨["ats.read", "ats.interview.create", "ats.interview.write",
+                  "calendar.read", "hris.read", "communication.send_to_subject", "calendar.book"],
+                 [[t.req.id]]⟩]
   data      := taskFlows
   ceiling   := .external_send
   exp       := t.exp
   depth     := 1
   views     := taskViews
   typing    := taskTyping
+  caveats   := taskCaveats t
 
+/-- d-1: three grants, each the actions B needs on one resource. A read through a
+    view needs the read action in the grant that covers the reference it starts
+    from.
+    - the interview's subtree: the three acts, owned reads, and, through the
+      `interviewer` reference, the HRIS's `calendar` field and the free time;
+    - the application's candidate reference: reading it, and the candidate's
+      name through it (step 6′);
+    - the requisition's panel: who is on it, and each member's level and free
+      time, to choose from. -/
 def delegation (t : Task) (a : Application) (i : Interview) (exp : Time) : Claims where
-  actions   := ["ats.read", "ats.interview.write", "calendar.read", "hris.read",
-                "communication.send_to_subject", "calendar.book"]
-  -- the interview's subtree, the application's candidate reference, and the
-  -- requisition's panel (to choose from)
-  resources := [interviewPath t.req a i, [t.req.id, "applications", a.id, "candidate"],
-                [t.req.id, "panel"]]
+  grants    := [
+    ⟨["ats.read", "ats.interview.write", "calendar.book", "communication.send_to_subject",
+      "hris.read", "calendar.read"], [interviewPath t.req a i]⟩,
+    ⟨["ats.read", "hris.read"], [[t.req.id, "applications", a.id, "candidate"]]⟩,
+    ⟨["ats.read", "hris.read", "calendar.read"], [[t.req.id, "panel"]]⟩]
   data      := taskFlows
   ceiling   := .external_send
   exp       := exp
   depth     := 0
   views     := taskViews
   typing    := taskTyping
+  caveats   := taskCaveats t
 
 /-! ## The spec view: a correct result, as dependent types -/
 

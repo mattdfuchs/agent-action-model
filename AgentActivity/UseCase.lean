@@ -98,7 +98,7 @@ def w0 : World where
   freeBusy := [⟨cal345, free345⟩, ⟨cal901, [⟨900, 2000⟩]⟩, ⟨cal777, [⟨900, 2000⟩]⟩]
 
 def task : Task := ⟨r1042, W, L, 5000⟩
-def d1 : Grant := delegation task a778 i354 4000
+def d1 : Claims := delegation task a778 i354 4000
 def tgt : Target := ⟨r1042, a778, i354⟩
 
 /-! ## The facts, as the systems of record signed them -/
@@ -145,9 +145,11 @@ def step6 : ReadInput :=
   ⟨300, d1, tgt.ivPath ++ ["interviewer"], [fInterviewer.ref, fCalendar.ref], [cal345.id, "free"]⟩
 def step6' : ReadInput :=
   ⟨300, d1, tgt.appPath ++ ["candidate"], [fCandidate.ref], [q1234.id, "name"]⟩
-def step7 : OfferInput := ⟨400, tgt, task, d1, fCandidate, chain, [s, ⟨1500, 1560⟩], emailer⟩
+def step7 : OfferInput :=
+  ⟨400, tgt, d1, fCandidate, chain, ⟨i354, q1234, [s, ⟨1500, 1560⟩]⟩, emailer⟩
 def step10 : BookingInput :=
-  ⟨1500, tgt, task, d1, fCandidate, fSlot, fPanel, chain, calendarBook⟩
+  ⟨1500, tgt, d1, fCandidate, fSlot, fPanel, chain, calendarBook,
+   ⟨i354, s, q1234, v345, tgt.ivPath⟩⟩     -- the call B sends
 def step12 : OpenResumeInput :=
   ⟨1600, v345, tgt.ivPath, tgt, fInterviewer, fPanel, tgt.appPath ++ ["resume"]⟩
 
@@ -175,15 +177,79 @@ the correct run would be refused at step 6. -/
 /-! ### What T receives, and what each invitation releases -/
 
 #guard step10.call == ⟨i354, s, q1234, v345, tgt.ivPath⟩
+-- B sends exactly that call
+#guard decide step10.RefsOk
+
+/-! ### The PEP checks the call B sends (EXT X5)
+
+The facts are right in each of these; the call B sends is not. A PEP running a
+policy forwards B's arguments, so it must refuse a call that differs from the one
+the facts determine. -/
+
+-- another interviewer named in the call (v-777), v-345's facts presented
+#guard !decide (CanBook { step10 with args := { step10.call with interviewer := v777 } })
+-- another slot in the call than the one the ATS recorded
+#guard !decide (CanBook { step10 with args := { step10.call with slot := ⟨1100, 1160⟩ } })
+-- another candidate in the call (q-5678)
+#guard !decide (CanBook { step10 with args := { step10.call with candidate := q5678 } })
+-- another interview in the call (i-999)
+#guard !decide (CanBook { step10 with args := { step10.call with interview := i999 } })
+-- the offer, addressed to another candidate, or about another interview
+#guard !decide (CanOffer { step7 with args := { step7.args with candidate := q5678 } })
+#guard !decide (CanOffer { step7 with args := { step7.args with interview := i999 } })
+-- (an offered slot is B's choice: no fact equals it; it is backed by the window
+-- and the interviewer's free time, `SlotOk`, as in the step 7 guards below)
 -- by the tools' contracts, instantiated with the call's bindings
 #guard step10.sends ==
   [⟨q1234.id, [piiToCandidate]⟩, ⟨q1234.id, [nameToCandidate]⟩, ⟨v345.id, [resumeRefToInterviewer]⟩]
 #guard step7.sends == [⟨q1234.id, [piiToCandidate]⟩]
 
+/-! ### After the booking: T's call statement (§5.14; EXT X8, reduced)
+
+T says it completed exactly the call the PEP sent. No extra call to the calendar:
+the comparison is with `step10.call`, which the PEP built from signed facts. -/
+
+def s4 : CallStatement := ⟨"calendar", step10.call, .completed, 1, some "evt-9f2c"⟩
+
+#guard decide (Performed step10 (some s4))
+-- T booked another slot than it was called with
+#guard !decide (Performed step10 (some { s4 with received := { step10.call with slot := ⟨1100, 1160⟩ } }))
+-- T swapped the interviewer
+#guard !decide (Performed step10 (some { s4 with received := { step10.call with interviewer := v777 } }))
+-- T invited another candidate
+#guard !decide (Performed step10 (some { s4 with received := { step10.call with candidate := q5678 } }))
+-- T says nothing was executed
+#guard !decide (Performed step10 (some { s4 with disposition := .notExecuted, effectCount := 0 }))
+-- the statement comes from someone other than the performer
+#guard !decide (Performed step10 (some { s4 with observedBy := "b-host" }))
+-- no statement at all
+#guard !decide (Performed step10 none)
+
 /-! ### The delegation narrows the mandate (I1, as `Claims.Narrows`) -/
 
 #guard decide (d1.Narrows (mandate task))
 #guard !decide ((delegation { task with req := r2000 } a778 i354 4000).Narrows (mandate task))
+-- A delegation that drops the mandate's caveat, or widens its window, does not
+-- narrow it (syntactically, for now: the child keeps the parent's caveats).
+#guard !decide ({ d1 with caveats := [] }.Narrows (mandate task))
+#guard !decide ({ d1 with caveats := [.slot ⟨0, 9000⟩ L] }.Narrows (mandate task))
+-- A grant with an action the mandate's grant lacks does not narrow it.
+#guard !decide ({ d1 with grants := d1.grants.map fun (g : Grant) => { g with actions := "hris.write" :: g.actions } }.Narrows
+  (mandate task))
+-- Each child grant must lie within one parent grant (AMEP 0.3 §5.3). Split the
+-- mandate into a read grant and a write grant over the same requisition: the union
+-- is the same authority, but d-1's interview grant mixes reads and writes, so it
+-- lies within neither. Split the same way, it narrows.
+def mandateSplit : Claims :=
+  { mandate task with grants := [
+      ⟨["ats.read", "calendar.read", "hris.read"], [[r1042.id]]⟩,
+      ⟨["ats.interview.create", "ats.interview.write", "communication.send_to_subject",
+        "calendar.book"], [[r1042.id]]⟩] }
+#guard !decide (d1.Narrows mandateSplit)
+#guard decide ({ d1 with grants := ([
+    ⟨["ats.read", "hris.read", "calendar.read"], [tgt.ivPath]⟩,
+    ⟨["ats.interview.write", "calendar.book", "communication.send_to_subject"], [tgt.ivPath]⟩] : List Grant)
+    ++ d1.grants.tail }.Narrows mandateSplit)
 
 /-! ## Substitutions, each refused
 
@@ -240,7 +306,7 @@ signed value in place is a forgery, caught by `SigOk`, not yet checked. -/
 #guard decide (CanRead { step6 with hops := [], read := tgt.ivPath ++ ["slot"] })
 #guard decide (CanRead { step6 with hops := [], read := [r1042.id, "panel"] })
 #guard !decide (CanRead
-  { step6 with grant := { d1 with actions := d1.actions.erase "ats.read" },
+  { step6 with grant := { d1 with grants := d1.grants.map fun (g : Grant) => { g with actions := g.actions.erase "ats.read" } },
                hops := [], read := tgt.ivPath ++ ["slot"] })
 -- Owned, but not covered: the application's stage.
 #guard !decide (CanRead { step6 with hops := [], read := tgt.appPath ++ ["stage"] })
@@ -259,37 +325,67 @@ signed value in place is a forgery, caught by `SigOk`, not yet checked. -/
                 read := [q5678.id, "name"] })
 -- Without `hris.read`, or without the view on `candidate`, or without the
 -- candidate field among the resources.
-#guard !decide (CanRead { step6' with grant := { d1 with actions := d1.actions.erase "hris.read" } })
+#guard !decide (CanRead { step6' with grant := { d1 with grants := d1.grants.map fun (g : Grant) => { g with actions := g.actions.erase "hris.read" } } })
 #guard !decide (CanRead { step6' with grant := { d1 with typing := [interviewerTyping] } })
-#guard !decide (CanRead { step6' with grant := { d1 with resources := [tgt.ivPath] } })
+#guard !decide (CanRead { step6' with grant := { d1 with grants := d1.grants.map fun (g : Grant) => { g with resources := [tgt.ivPath] } } })
+-- An action from one grant, with a resource from another (AMEP 0.3 §5.3; the
+-- vector `grants--action-from-one-grant--resource-from-another`). Take
+-- `hris.read` out of the candidate grant only: the interview grant still holds it,
+-- and the candidate grant still covers the reference, but no one grant does both.
+-- The same claims as one product (v0.2's `actions` × `resources`) let it through.
+def d1NoName : Claims :=
+  { d1 with grants := d1.grants.map fun (g : Grant) =>
+      if g.resources == [tgt.appPath ++ ["candidate"]] then { g with actions := ["ats.read"] } else g }
+def asProduct (c : Claims) : Claims :=
+  { c with grants := [⟨c.grants.flatMap (·.actions), c.grants.flatMap (·.resources)⟩] }
+#guard !decide (CanRead { step6' with grant := d1NoName })
+#guard decide (CanRead { step6' with grant := asProduct d1NoName })
+-- d-1 itself, as one product, permits exactly what d-1 does on the correct run:
+-- `ActsOn` (X19) and the views already confine each action to its object.
+#guard decide (CanRead { step6' with grant := asProduct d1 })
 
 -- Step 7
 -- Another applicant's candidate fact (a-900).
 #guard !decide (CanOffer
-  { step7 with candidate := fact ([r1042.id, "applications", a900.id, "candidate"]) "Person" q5678 "ats" })
--- A slot outside the window.
-#guard !decide (CanOffer { step7 with slots := [⟨2100, 2160⟩] })
+  { step7 with candidate := fact ([r1042.id, "applications", a900.id, "candidate"]) "Person" q5678 "ats" }.synced)
+-- A slot outside the window: d-1's caveat (X7).
+#guard !decide (CanOffer { step7 with args := { step7.args with slots := [⟨2100, 2160⟩] } })
+-- ... and only because of it: the same slot, under d-1 without its caveat (the
+-- interviewer is free for it).
+#guard decide (CanOffer { step7 with args := { step7.args with slots := [⟨1500, 1560⟩, ⟨2100, 2160⟩] },
+                                     chain := { chain with free := { fFree with value := [⟨900, 2200⟩] } },
+                                     grant := { d1 with caveats := [] } })
 -- A slot the interviewer is not free for.
-#guard !decide (CanOffer { step7 with slots := [⟨1300, 1360⟩] })
+#guard !decide (CanOffer { step7 with args := { step7.args with slots := [⟨1300, 1360⟩] } })
 -- Someone else's free time in the chain.
 #guard !decide (CanOffer
   { step7 with chain := { chain with free := fact [cal777.id, "free"] "Interval" [⟨900, 2000⟩] "calendar" } })
 
 -- Step 10
 -- Book under another application (a-900, rejected): d-1 covers a-778's interview only.
-#guard !decide (CanBook { step10 with target := { tgt with app := a900 } })
--- A slot of the wrong length.
+#guard !decide (CanBook { step10 with target := { tgt with app := a900 } }.synced)
+-- A slot of the wrong length: d-1's caveat (X7).
 #guard !decide (CanBook
-  { step10 with slot := fact (tgt.ivPath ++ ["slot"]) "Interval" (⟨1000, 1090⟩ : Interval) "ats" })
--- Another requisition's task.
-#guard !decide (CanBook { step10 with task := { task with req := r2000 } })
+  { step10 with slot := fact (tgt.ivPath ++ ["slot"]) "Interval" (⟨1000, 1090⟩ : Interval) "ats" }.synced)
+-- A slot outside the window, the interviewer free for it: refused by d-1's
+-- caveat, and passed by d-1 without it. The window is in the signed claims, so
+-- no input the caller presents can widen it.
+#guard !decide (CanBook
+  { step10 with slot := fact (tgt.ivPath ++ ["slot"]) "Interval" (⟨2100, 2160⟩ : Interval) "ats",
+                chain := { chain with free := { fFree with value := [⟨900, 2200⟩] } } }.synced)
+#guard decide (CanBook
+  { step10 with slot := fact (tgt.ivPath ++ ["slot"]) "Interval" (⟨2100, 2160⟩ : Interval) "ats",
+                chain := { chain with free := { fFree with value := [⟨900, 2200⟩] } },
+                grant := { d1 with caveats := [] } }.synced)
+-- Another requisition's interview: d-1's resources are under req-1042 only.
+#guard !decide (CanBook { step10 with target := { tgt with req := r2000 } }.synced)
 -- Expired facts.
 #guard !decide (CanBook { step10 with now := 5000 })
 -- (The interviewer's name is T's to look up, not B's to supply; a name placed on
 -- the employment, where the schema has no such field, is not a well-placed fact.)
 #guard !(fact [v345.id, "name"] "Name" "Vera Lindqvist" "hris").WellPlaced
 -- A grant without `calendar.book`.
-#guard !decide (CanBook { step10 with grant := { d1 with actions := ["ats.interview.write"] } })
+#guard !decide (CanBook { step10 with grant := { d1 with grants := d1.grants.map fun (g : Grant) => { g with actions := ["ats.interview.write"] } } })
 -- A grant without the interviewer's résumé reference: the booking would release
 --     a flow H did not grant.
 #guard !decide (CanBook { step10 with grant := { d1 with data := [piiToCandidate, nameToCandidate] } })
@@ -301,7 +397,7 @@ signed value in place is a forgery, caught by `SigOk`, not yet checked. -/
 -- fact (as if step 5 had not happened for i-354). No invitation can be built.
 #guard !decide (CanBook
   { step10 with chain := { chain with
-      interviewer := fact ({ tgt with iv := i999 }.ivPath ++ ["interviewer"]) "Employee" v345 "ats" } })
+      interviewer := fact ({ tgt with iv := i999 }.ivPath ++ ["interviewer"]) "Employee" v345 "ats" } }.synced)
 #guard decide (step10.tool.RolesBound step10.bindings)
 #guard !decide (let i : BookingInput := { step10 with chain := { chain with
       interviewer := fact ({ tgt with iv := i999 }.ivPath ++ ["interviewer"]) "Employee" v345 "ats" } }
@@ -406,13 +502,13 @@ def calendarLevel : View :=
                           typing := [⟨"Interview", "interviewer", "Employee|calendar,level"⟩, candidateTyping] }.Narrows
                   (mandate task))
 -- Under the id-only view the free/busy read is refused: the calendar is not followed.
-def d1CalendarId : Grant :=
+def d1CalendarId : Claims :=
   { d1 with views := calendarIdOnly :: d1.views,
             typing := [⟨"Interview", "interviewer", "Employee|calendar-id"⟩, candidateTyping] }
 #guard !decide (CanRead { step6 with grant := d1CalendarId })
 
 -- Reading under the name-and-phone typing: name and phone, not email.
-def d1Phone : Grant :=
+def d1Phone : Claims :=
   { d1 with views := namePhone :: d1.views,
             typing := [interviewerTyping, ⟨"Application", "candidate", "Person|name,phone"⟩] }
 #guard decide (CanRead { step6' with grant := d1Phone })

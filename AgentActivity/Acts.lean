@@ -20,7 +20,10 @@ the résumé, under the interviewer's own authority.
 | 10 | book, through T | `CanBook` | d-1, `calendar.book`; T's contract (X12) |
 | 12 | open the résumé | `CanOpenResume` | the interviewer's own (ATS policy) |
 
-`Grant` is the delegation's claim set (`Intent.Claims`), as B presents it. That
+The grant B presents is the delegation's claim set (`Intent.Claims`): a union of
+grants (AMEP 0.3 §5.3), each actions on resources. An action and the path it is
+on must come from the same grant; for a read through a view, the read action and
+the reference it starts from. That
 the delegation narrows the mandate and is properly signed is the chain layer's
 job, not checked here. Signatures on facts (`SigOk`) are not checked yet either.
 
@@ -53,21 +56,34 @@ In AMEP the views and the typing are claims of the delegation:
 
 namespace AgentActivity
 
-/-- The delegation's claims, as B presents them. -/
-abbrev Grant := Claims
-
 /-- `p` is covered by one of the grant's resources, through owned edges only. -/
 def Grant.Covers (g : Grant) (p : Path) : Prop := ∃ r ∈ g.resources, coveredBy r p = true
 
 instance (g : Grant) (p : Path) : Decidable (g.Covers p) := by
   unfold Grant.Covers; exact inferInstance
 
-/-- The grant holds `action` and is unexpired. -/
-def Grant.Allows (g : Grant) (action : String) (now : Time) : Prop :=
-  action ∈ g.actions ∧ now < g.exp
+/-- `p` is covered by one of the claim set's grants. -/
+def Claims.Covers (c : Claims) (p : Path) : Prop := ∃ g ∈ c.grants, g.Covers p
 
-instance (g : Grant) (a : String) (now : Time) : Decidable (g.Allows a now) := by
-  unfold Grant.Allows; exact inferInstance
+instance (c : Claims) (p : Path) : Decidable (c.Covers p) := by
+  unfold Claims.Covers; exact inferInstance
+
+/-- One of the claim set's grants holds `action`, whatever its resources. -/
+def Claims.Holds (c : Claims) (action : String) : Prop := ∃ g ∈ c.grants, action ∈ g.actions
+
+instance (c : Claims) (a : String) : Decidable (c.Holds a) := by
+  unfold Claims.Holds; exact inferInstance
+
+/-- One grant holds `action` and covers `p`: an action from one grant on a
+    resource from another is not permitted (AMEP 0.3 §5.3). -/
+def Claims.Grants (c : Claims) (action : String) (p : Path) : Prop :=
+  ∃ g ∈ c.grants, action ∈ g.actions ∧ g.Covers p
+
+instance (c : Claims) (a : String) (p : Path) : Decidable (c.Grants a p) := by
+  unfold Claims.Grants; exact inferInstance
+
+theorem Claims.Grants.covers {c : Claims} {a : String} {p : Path} (h : c.Grants a p) :
+    c.Covers p := let ⟨g, hg, _, hc⟩ := h; ⟨g, hg, hc⟩
 
 /-- What each non-read action acts on: a node type, and the one field it writes,
     if it writes a field rather than acting on the object as a whole. A grant
@@ -93,13 +109,13 @@ def ActsOn (action : String) (p : Path) : Bool :=
     | none => NodeAt p ty
     | some f => p.getLast? == some f && NodeAt p.dropLast ty
 
-/-- The grant permits `action` on `p` at `now`: it holds the action, unexpired,
-    the action applies to `p`, and `p` is covered. -/
-def Grant.Permits (g : Grant) (action : String) (p : Path) (now : Time) : Prop :=
-  g.Allows action now ∧ ActsOn action p = true ∧ g.Covers p
+/-- The claim set permits `action` on `p` at `now`: it is unexpired, the action
+    applies to `p`, and one grant holds the action and covers `p`. -/
+def Claims.Permits (c : Claims) (action : String) (p : Path) (now : Time) : Prop :=
+  now < c.exp ∧ ActsOn action p = true ∧ c.Grants action p
 
-instance (g : Grant) (a : String) (p : Path) (now : Time) : Decidable (g.Permits a p now) := by
-  unfold Grant.Permits; exact inferInstance
+instance (c : Claims) (a : String) (p : Path) (now : Time) : Decidable (c.Permits a p now) := by
+  unfold Claims.Permits; exact inferInstance
 
 /-- A fact usable at `now`: from `iss`, of type `ty`, at exactly path `p`, fresh. -/
 def At (c : Signed α) (iss ty : String) (p : Path) (now : Time) : Prop :=
@@ -135,12 +151,24 @@ def FreeChain.Ok (c : FreeChain) (t : Target) (now : Time) : Prop :=
 instance (c : FreeChain) (t : Target) (now : Time) : Decidable (c.Ok t now) := by
   unfold FreeChain.Ok; exact inferInstance
 
-/-- `s` is a slot the task allows and the interviewer is free for. -/
-def SlotOk (task : Task) (free : List Interval) (s : Interval) : Prop :=
-  s.Within task.window ∧ s.stop - s.start = task.length ∧ ∃ f ∈ free, s.Within f
+/-- `s` meets every caveat of the grant's (EXT X7), and the interviewer is free
+    for it. The window and length come from the signed claims, not from an input
+    the caller presents. A grant with no slot caveat leaves the slot to the free
+    time: caveats only narrow. -/
+def SlotOk (g : Claims) (free : List Interval) (s : Interval) : Prop :=
+  (∀ c ∈ g.caveats, c.AllowsSlot s) ∧ ∃ f ∈ free, s.Within f
 
-instance (task : Task) (free : List Interval) (s : Interval) : Decidable (SlotOk task free s) := by
+instance (g : Claims) (free : List Interval) (s : Interval) : Decidable (SlotOk g free s) := by
   unfold SlotOk; exact inferInstance
+
+/-- What the PEP lets through meets H's request on the slot: under any claim set
+    that narrows `mandate t`, a slot `SlotOk` accepts lies in `t.window` and is
+    `t.length` long. (The mandate's caveat is kept by `Narrows`.) -/
+theorem slot_meets_task {t : Task} {c : Claims} {free : List Interval} {s : Interval}
+    (hn : c.Narrows (mandate t)) (hs : SlotOk c free s) :
+    s.Within t.window ∧ s.stop - s.start = t.length := by
+  obtain ⟨-, -, -, -, -, -, hcav⟩ := hn
+  exact hs.1 (.slot t.window t.length) (hcav _ (by simp [mandate, taskCaveats]))
 
 /-! ## Roles, as predicates
 
@@ -265,23 +293,23 @@ instance (c : Contract) (b : Bindings t now) : Decidable (c.RolesBound b) := by
 /-- The contract fits the grant, whatever the call: its action is granted, its
     effect class is at or below the grant's ceiling, and every flow it can produce
     is granted. This depends only on how the contract and the grant are written. -/
-def Contract.Fits (c : Contract) (g : Grant) : Prop :=
-  c.action ∈ g.actions ∧ c.effect.Within g.ceiling ∧ ∀ f ∈ c.flows, f ∈ g.data
+def Contract.Fits (c : Contract) (g : Claims) : Prop :=
+  g.Holds c.action ∧ c.effect.Within g.ceiling ∧ ∀ f ∈ c.flows, f ∈ g.data
 
-instance (c : Contract) (g : Grant) : Decidable (c.Fits g) := by
+instance (c : Contract) (g : Claims) : Decidable (c.Fits g) := by
   unfold Contract.Fits; exact inferInstance
 
 /-- A tool usable under grant `g`, checked when the configuration is written: a
     contract that exceeds the ceiling, or releases a flow the grant lacks, is not a
     value of this type. -/
-def Usable (g : Grant) := { c : Contract // c.Fits g }
+def Usable (g : Claims) := { c : Contract // c.Fits g }
 
 /-- The call type-checks: the contract is for `action` and fits the grant, the
     grant is unexpired, and the designated object is covered. -/
-def CallOk (c : Contract) (action : String) (g : Grant) (t : Target) (now : Time) : Prop :=
+def CallOk (c : Contract) (action : String) (g : Claims) (t : Target) (now : Time) : Prop :=
   c.action = action ∧ c.Fits g ∧ g.Permits action t.ivPath now
 
-instance (c : Contract) (a : String) (g : Grant) (t : Target) (now : Time) :
+instance (c : Contract) (a : String) (g : Claims) (t : Target) (now : Time) :
     Decidable (CallOk c a g t now) := by
   unfold CallOk; exact inferInstance
 
@@ -313,7 +341,7 @@ theorem instantiate_sound (c : Contract) (b : Bindings t now) :
 
 /-- A call that type-checks, with an effect that conforms, released only granted
     flows, each to the id its recipient role is bound to. -/
-theorem conforming_effect_granted {c : Contract} {a : String} {g : Grant} {t : Target}
+theorem conforming_effect_granted {c : Contract} {a : String} {g : Claims} {t : Target}
     {now : Time} {b : Bindings t now} {e : List Sent}
     (hc : CallOk c a g t now) (he : Conforms c b e) :
     ∀ m ∈ e, ∀ f ∈ m.flows, f ∈ g.data ∧ b.value f.recipient = some m.to := by
@@ -327,11 +355,15 @@ theorem conforming_effect_granted {c : Contract} {a : String} {g : Grant} {t : T
 
 /-! ## Step 5: set the interviewer -/
 
+/-- `chosen` is B's argument (the value written to `ivPath/interviewer`), and
+    `panel` the fact behind it. `CanSetInterviewer` already checks the argument
+    against the fact (`panel.value = chosen`, at the path named by `chosen`), so
+    this act needs no separate `args` (EXT X5). -/
 structure SetInterviewerInput where
   now    : Time
   target : Target
-  grant  : Grant
-  chosen : Employee
+  grant  : Claims
+  chosen : Employee                       -- B's argument
   panel  : Signed Employee                -- req/panel/<chosen>       (ats)
 deriving Repr, BEq
 
@@ -339,7 +371,7 @@ deriving Repr, BEq
     choose an executive is not here: it is in the prompt, not the authority. B
     reads each panel member's level through the panel's view to apply it, and
     whether it did is for the record to show, not for the PEP to decide
-    (working notes, 2026-12-02). -/
+    (aria-amep.md, §5, step 5). -/
 def CanSetInterviewer (i : SetInterviewerInput) : Prop :=
   i.grant.Permits "ats.interview.write" (i.target.ivPath ++ ["interviewer"]) i.now ∧
   EffectClass.write_shared.Within i.grant.ceiling ∧
@@ -403,7 +435,7 @@ def refAnchor? (anchor : Path) : Option (String × String × Option String) :=
     grant types that field with: the first hop is the signed reference at
     `anchor`, each later hop the signed reference at a kept field of the previous
     object, and `read` a kept field of the last. -/
-def Grant.reaches (g : Grant) (now : Time) (anchor : Path) (hops : List (Signed String))
+def Claims.reaches (g : Claims) (now : Time) (anchor : Path) (hops : List (Signed String))
     (read : Path) : Bool :=
   match refAnchor? anchor, hops with
   | some (ty, f, elem), h :: hs =>
@@ -417,7 +449,7 @@ def Grant.reaches (g : Grant) (now : Time) (anchor : Path) (hops : List (Signed 
 
 structure ReadInput where
   now    : Time
-  grant  : Grant
+  grant  : Claims
   anchor : Path                  -- a reference field under the grant's resources
   hops   : List (Signed String)  -- the signed references followed, the first at `anchor`
   read   : Path                  -- what B asks the provider for
@@ -426,16 +458,16 @@ deriving Repr, BEq
 /-- The read action is the provider's: `calendar.read`, `hris.read`, `ats.read`. -/
 def ReadInput.action (i : ReadInput) : String := (providerAt i.read).getD "" ++ ".read"
 
-/-- A read is granted when the grant holds the provider's read action, reading is
-    within the ceiling, and either the read is under the grant's resources (owned
-    edges only, no hops), or it is reached through the views from a covered
-    reference field. -/
+/-- A read is granted when the claims are unexpired, reading is within the
+    ceiling, and one grant holds the provider's read action and either covers the
+    read (owned edges only, no hops) or covers the reference field the read is
+    reached from, through the views. -/
 def CanRead (i : ReadInput) : Prop :=
-  i.grant.Allows i.action i.now ∧
+  i.now < i.grant.exp ∧
   EffectClass.read.Within i.grant.ceiling ∧
   i.grant.WellTyped ∧
-  ((i.hops = [] ∧ i.grant.Covers i.read) ∨
-   (i.grant.Covers i.anchor ∧ i.grant.reaches i.now i.anchor i.hops i.read = true))
+  ((i.hops = [] ∧ i.grant.Grants i.action i.read) ∨
+   (i.grant.Grants i.action i.anchor ∧ i.grant.reaches i.now i.anchor i.hops i.read = true))
 
 instance (i : ReadInput) : Decidable (CanRead i) := by
   unfold CanRead; exact inferInstance
@@ -448,16 +480,40 @@ instance (i : ReadInput) : Decidable i.PlainCovered := by
 
 /-! ## Step 7: offer q slots -/
 
+/-- What B asks the emailer to send: the arguments of its call (EXT X5). The
+    interview and the candidate are backed by equality with facts; the slots are
+    B's choice, backed by constraints (`SlotOk`), not by a fact each. -/
+structure OfferCall where
+  interview : Interview
+  candidate : Person
+  slots     : List Interval
+deriving Repr, BEq, DecidableEq
+
 structure OfferInput where
   now       : Time
   target    : Target
-  task      : Task
-  grant     : Grant
+  grant     : Claims
   candidate : Signed Person               -- appPath/candidate        (ats)
   chain     : FreeChain
-  slots     : List Interval
+  args      : OfferCall                   -- B's arguments
   tool      : Contract                    -- the contract of the tool B calls
 deriving Repr, BEq
+
+def OfferInput.slots (i : OfferInput) : List Interval := i.args.slots
+
+/-- Each argument backed by a fact equals it (EXT X5). The PEP checks the call B
+    sends; it does not build it. Which fact backs which argument is the tool's
+    contract's `bindings`, not part of the invocation. -/
+def OfferInput.RefsOk (i : OfferInput) : Prop :=
+  i.args.interview = i.target.iv ∧ i.args.candidate = i.candidate.value
+
+instance (i : OfferInput) : Decidable i.RefsOk := by
+  unfold OfferInput.RefsOk; exact inferInstance
+
+/-- The same input with its arguments taken from its facts: for substitutions of
+    a fact, so that what refuses them is the check on the fact. -/
+def OfferInput.synced (i : OfferInput) : OfferInput :=
+  { i with args := { i.args with interview := i.target.iv, candidate := i.candidate.value } }
 
 def OfferInput.bindings (i : OfferInput) : Bindings i.target i.now :=
   ⟨bind? i.target i.now .candidate i.candidate, none⟩
@@ -468,9 +524,9 @@ def OfferInput.sends (i : OfferInput) : List Sent := i.tool.instantiate i.bindin
 def CanOffer (i : OfferInput) : Prop :=
   CallOk i.tool "communication.send_to_subject" i.grant i.target i.now ∧
   i.tool.RolesBound i.bindings ∧
-  i.task.req = i.target.req ∧
   i.chain.Ok i.target i.now ∧
-  i.slots ≠ [] ∧ ∀ s ∈ i.slots, SlotOk i.task i.chain.free.value s
+  i.slots ≠ [] ∧ (∀ s ∈ i.slots, SlotOk i.grant i.chain.free.value s) ∧
+  i.RefsOk
 
 instance (i : OfferInput) : Decidable (CanOffer i) := by
   unfold CanOffer; exact inferInstance
@@ -478,19 +534,8 @@ instance (i : OfferInput) : Decidable (CanOffer i) := by
 
 /-! ## Step 10: book -/
 
-structure BookingInput where
-  now       : Time
-  target    : Target
-  task      : Task
-  grant     : Grant
-  candidate : Signed Person               -- appPath/candidate        (ats)
-  slot      : Signed Interval             -- ivPath/slot              (ats, written on q's reply)
-  panel     : Signed Employee             -- req/panel/<interviewer>  (ats)
-  chain     : FreeChain
-  tool      : Contract                    -- T's contract
-deriving Repr, BEq
-
-/-- What the PEP sends T, built from the signed values only: ids, not data. T
+/-- A call to T: ids, not data. B sends one (`BookingInput.args`); the signed
+    facts determine the one it must be (`BookingInput.call`). T
     resolves the interviewer's name (the employment's `person`, then that
     person's `name`, both from the HRIS) when it builds the candidate's
     invitation, under its own access to the HRIS. Neither B nor the PEP sees it. -/
@@ -500,12 +545,40 @@ structure BookingCall where
   candidate     : Person            -- invited; gets the slot and the interviewer's name
   interviewer   : Employee          -- invited; gets the slot and a link to the interview
   link          : Path
+deriving Repr, BEq, DecidableEq
+
+structure BookingInput where
+  now       : Time
+  target    : Target
+  grant     : Claims
+  candidate : Signed Person               -- appPath/candidate        (ats)
+  slot      : Signed Interval             -- ivPath/slot              (ats, written on q's reply)
+  panel     : Signed Employee             -- req/panel/<interviewer>  (ats)
+  chain     : FreeChain
+  tool      : Contract                    -- T's contract
+  args      : BookingCall                 -- the call B sends (EXT X5)
 deriving Repr, BEq
 
 def BookingInput.interviewer (i : BookingInput) : Employee := i.chain.interviewer.value
 
+/-- The call the signed facts determine: each argument is the value of the fact
+    the contract binds it to (EXT X5): `slot` ← `ivPath/slot`, `candidate` ←
+    `appPath/candidate`, `interviewer` ← `ivPath/interviewer`; `interview` and
+    `link` come from the target, which the grant covers. -/
 def BookingInput.call (i : BookingInput) : BookingCall :=
   ⟨i.target.iv, i.slot.value, i.candidate.value, i.interviewer, i.target.ivPath⟩
+
+/-- The PEP checks the call B sends against the facts: it is the call they
+    determine (EXT X5). A PEP running a policy decides; it does not build the
+    call it forwards, so this is a check, not a construction. -/
+def BookingInput.RefsOk (i : BookingInput) : Prop := i.args = i.call
+
+instance (i : BookingInput) : Decidable i.RefsOk := by
+  unfold BookingInput.RefsOk; exact inferInstance
+
+/-- The same input with its arguments taken from its facts: for substitutions of
+    a fact, so that what refuses them is the check on the fact. -/
+def BookingInput.synced (i : BookingInput) : BookingInput := { i with args := i.call }
 
 def BookingInput.bindings (i : BookingInput) : Bindings i.target i.now :=
   ⟨bind? i.target i.now .candidate i.candidate,
@@ -517,7 +590,6 @@ def BookingInput.sends (i : BookingInput) : List Sent := i.tool.instantiate i.bi
 def CanBook (i : BookingInput) : Prop :=
   CallOk i.tool "calendar.book" i.grant i.target i.now ∧
   i.tool.RolesBound i.bindings ∧
-  i.task.req = i.target.req ∧
   -- (not the application's stage: "shortlisted" is H's instruction to A, who
   -- chose the application; B does not need to know)
   -- the interviewer's free time; the roles themselves are checked by binding
@@ -526,10 +598,64 @@ def CanBook (i : BookingInput) : Prop :=
   -- (not the interviewer's name: T looks it up, see `BookingCall`)
   -- the slot q chose, as the ATS recorded it
   At i.slot "ats" "Interval" (i.target.ivPath ++ ["slot"]) i.now ∧
-  SlotOk i.task i.chain.free.value i.slot.value
+  SlotOk i.grant i.chain.free.value i.slot.value ∧
+  -- the call B sends is the one the facts determine (EXT X5)
+  i.RefsOk
 
 instance (i : BookingInput) : Decidable (CanBook i) := by
   unfold CanBook; exact inferInstance
+
+/-- A checking PEP forwards exactly what a building PEP would build: if the
+    booking is allowed, the call B sent is the call the signed facts determine. -/
+theorem checked_call_is_built {i : BookingInput} (h : CanBook i) : i.args = i.call :=
+  h.2.2.2.2.2
+
+/-- Likewise for the offer: the interview and candidate B names are the target's
+    and the candidate fact's. -/
+theorem checked_offer_is_bound {i : OfferInput} (h : CanOffer i) :
+    i.args.interview = i.target.iv ∧ i.args.candidate = i.candidate.value :=
+  h.2.2.2.2.2
+
+/-! ## Step 11, after the call: what T says it did (EXT X8, reduced)
+
+AMEP 0.3.5 §5.14: T's observer signs a call statement on the execution path. It
+binds the exact invocation (`invocation_digest`) and the arguments T received
+(`args_digest`), and says whether the call completed. Rule 3: a statement whose
+`args_digest` differs from the invocation's means the call was changed in
+transit. The invocation's arguments are the PEP's `BookingInput.call`, built
+from signed facts only, so no extra call to the calendar is needed.
+
+Digests and signatures are not modelled (`SigOk` is assumed), so `received` is
+the arguments themselves and the digest comparison is equality. -/
+
+inductive Disposition | completed | notExecuted | failedAfterEffects
+deriving Repr, DecidableEq, BEq
+
+/-- T's call statement (§5.14), signed by the calendar as observer. -/
+structure CallStatement where
+  observedBy     : String          -- "calendar": T, the performer
+  received       : BookingCall     -- stands for `args_digest`
+  disposition    : Disposition
+  effectCount    : Nat
+  backendReceipt : Option String   -- the event id T created
+deriving Repr, BEq
+
+/-- T did what it was called to do. AMEP's rule 3 already compares the arguments
+    T received with those the PEP sent. What X8 adds is a reading, not a field:
+    `completed` with an `args_digest` asserts that the effects executed are those
+    the arguments describe. A server that changes the arguments (rounds a slot,
+    adds a room) reports what it executed instead (for example an
+    `executed_args_digest`). A missing statement proves nothing. It compares with
+    `i.call`, the call the facts determine; under `CanBook` that is also the call
+    B sent (`checked_call_is_built`). -/
+def Performed (i : BookingInput) (st : Option CallStatement) : Prop :=
+  match st with
+  | none    => False
+  | some st => st.observedBy = "calendar" ∧ st.disposition = .completed ∧
+               st.effectCount ≥ 1 ∧ (st.received == i.call) = true
+
+instance (i : BookingInput) (st : Option CallStatement) : Decidable (Performed i st) := by
+  unfold Performed; split <;> exact inferInstance
 
 /-! ## Step 12: the interviewer opens the résumé, under their own authority
 

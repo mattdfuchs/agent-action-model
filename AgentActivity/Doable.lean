@@ -65,9 +65,11 @@ theorem coveredBy_of_ill_typed {pre : List String} (h : typeAt pre = none) (p : 
 
 /-- d-1, scoped by the paths B needs instead of by views: the interviewer's
     calendar, and the candidate's name. -/
-def dPaths : Grant :=
-  { d1 with resources := [tgt.ivPath ++ ["interviewer", "calendar"],
-                          tgt.appPath ++ ["candidate", "name"]] }
+def dPaths : Claims :=
+  { d1 with grants := [⟨["ats.read", "ats.interview.write", "calendar.book",
+                          "communication.send_to_subject", "hris.read", "calendar.read"],
+                         [tgt.ivPath ++ ["interviewer", "calendar"],
+                          tgt.appPath ++ ["candidate", "name"]]⟩] }
 
 -- Neither resource is a path in the schema: each crosses a reference.
 #guard typeAt (tgt.ivPath ++ ["interviewer", "calendar"]) == none
@@ -78,29 +80,31 @@ def dPathsTyped : Delegation (mandate task) := ⟨dPaths, by decide⟩
 
 /-- It covers no path. -/
 theorem dPaths_covers_nothing (p : Path) : ¬ dPaths.Covers p := by
-  rintro ⟨r, hr, hc⟩
-  simp only [dPaths, List.mem_cons, List.not_mem_nil, or_false] at hr
+  rintro ⟨g, hg, r, hr, hc⟩
+  simp only [dPaths, List.mem_cons, List.not_mem_nil, or_false] at hg
+  subst hg
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hr
   rcases hr with rfl | rfl <;> rw [coveredBy_of_ill_typed (by decide +kernel)] at hc <;> simp at hc
 
 /-- A grant that covers nothing refuses every act of B's, whatever the inputs. -/
-theorem no_coverage_refuses_every_act (g : Grant) (hg : ∀ p, ¬ g.Covers p) :
+theorem no_coverage_refuses_every_act (g : Claims) (hg : ∀ p, ¬ g.Covers p) :
     (∀ i : SetInterviewerInput, i.grant = g → ¬ CanSetInterviewer i) ∧
     (∀ i : ReadInput, i.grant = g → ¬ CanRead i) ∧
     (∀ i : OfferInput, i.grant = g → ¬ CanOffer i) ∧
     (∀ i : BookingInput, i.grant = g → ¬ CanBook i) := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro i hi h
-    unfold CanSetInterviewer Grant.Permits at h
-    exact hg _ (hi ▸ h.1.2.2)
+    unfold CanSetInterviewer Claims.Permits at h
+    exact hg _ (hi ▸ h.1.2.2.covers)
   · intro i hi h
     unfold CanRead at h
-    rcases h.2.2.2 with ⟨_, hc⟩ | ⟨hc, _⟩ <;> exact hg _ (hi ▸ hc)
+    rcases h.2.2.2 with ⟨_, hc⟩ | ⟨hc, _⟩ <;> exact hg _ (hi ▸ hc.covers)
   · intro i hi h
-    unfold CanOffer CallOk Grant.Permits at h
-    exact hg _ (hi ▸ h.1.2.2.2.2)
+    unfold CanOffer CallOk Claims.Permits at h
+    exact hg _ (hi ▸ h.1.2.2.2.2.covers)
   · intro i hi h
-    unfold CanBook CallOk Grant.Permits at h
-    exact hg _ (hi ▸ h.1.2.2.2.2)
+    unfold CanBook CallOk Claims.Permits at h
+    exact hg _ (hi ▸ h.1.2.2.2.2.covers)
 
 /-! ## Doable: a run that passes, in the world -/
 
@@ -116,7 +120,7 @@ structure Run where
 /-- The run is under grant `g`, on target `t`, and hangs together: it books the
     interviewer it set, offers against the free time it books against, and reads
     that free time. -/
-def Run.Under (r : Run) (g : Grant) (t : Target) : Prop :=
+def Run.Under (r : Run) (g : Claims) (t : Target) : Prop :=
   r.set.grant = g ∧ r.read.grant = g ∧ r.offer.grant = g ∧ r.book.grant = g ∧
   r.set.target = t ∧ r.offer.target = t ∧ r.book.target = t ∧
   r.set.chosen = r.book.interviewer ∧
@@ -143,10 +147,10 @@ def Run.factPaths (r : Run) : List Path :=
 
 /-- Every fact the run relies on was obtainable: some read in `gets`, under `g`,
     reads its path and passes. -/
-def Run.Obtained (r : Run) (g : Grant) : Prop :=
+def Run.Obtained (r : Run) (g : Claims) : Prop :=
   ∀ p ∈ r.factPaths, ∃ q ∈ r.gets, (q.grant == g) = true ∧ q.read = p ∧ CanRead q
 
-instance (r : Run) (g : Grant) : Decidable (r.Obtained g) := by
+instance (r : Run) (g : Claims) : Decidable (r.Obtained g) := by
   unfold Run.Obtained; exact inferInstance
 
 /-- Every fact the run cites is what the world holds. -/
@@ -158,8 +162,8 @@ def Run.Agrees (r : Run) (w : World) : Bool :=
   w.agrees r.book.candidate && w.agrees r.book.slot &&
   w.agrees r.book.panel && FreeChain.agrees w r.book.chain
 
-/-- Grant `g` can accomplish the task on target `t` in world `w`. -/
-def Doable (g : Grant) (t : Target) (w : World) : Prop :=
+/-- Claims `g` can accomplish the task on target `t` in world `w`. -/
+def Doable (g : Claims) (t : Target) (w : World) : Prop :=
   ∃ r : Run, r.Under g t ∧ r.Passes ∧ r.Obtained g ∧ r.Agrees w = true
 
 /-- How B obtains each fact: the panel entry, the interview's `interviewer` and
@@ -186,13 +190,14 @@ theorem d1_doable : Doable d1 tgt w0 :=
 /-- d-1 as first written, without `ats.read`: B could read none of the ATS's facts
     it relies on (the panel entry, the interview's fields, the candidate). The
     same acts pass; the facts are not obtainable. -/
-def d1NoRead : Grant := { d1 with actions := d1.actions.erase "ats.read" }
+def d1NoRead : Claims :=
+  { d1 with grants := d1.grants.map fun g => { g with actions := g.actions.erase "ats.read" } }
 
 #guard !decide ({ correctRun with gets := gets.map fun (q : ReadInput) => { q with grant := d1NoRead } }.Obtained
   d1NoRead)
 
 /-- A grant that covers nothing is doable in no world, on no target. -/
-theorem not_doable_of_no_coverage (g : Grant) (hg : ∀ p, ¬ g.Covers p) (t : Target) (w : World) :
+theorem not_doable_of_no_coverage (g : Claims) (hg : ∀ p, ¬ g.Covers p) (t : Target) (w : World) :
     ¬ Doable g t w := by
   rintro ⟨r, ⟨hs, -⟩, ⟨h5, -⟩, -⟩
   exact (no_coverage_refuses_every_act g hg).1 r.set hs h5

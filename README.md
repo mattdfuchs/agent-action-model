@@ -39,7 +39,7 @@ The use case's five questions, and where each is answered here:
 | Question | Here |
 |---|---|
 | 1. Whose authority is B exercising? | The chain m-1 → d-1, which names B as its `delegate` (`aria-amep.md` §5). Who may sign a delegation, and the actor's own signature, are proposed as X15 and X16; they are written out, not modelled in the Lean. |
-| 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): actions, resources, flows, views, ceiling, expiry, depth. H's exclusion of executives is treated as an instruction in the prompt, not authority: whether it was passed on is what an intent on the chain (X18) and AMEP's `purpose` would make checkable, and whether B applied it is for the record to show (B reads the levels). Denies that are authority, as paths to a condition, are proposed as X10 (not modelled). |
+| 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): each grant within one of the parent's (actions and resources, AMEP 0.3 §5.3), flows, views, ceiling, expiry, depth. H's exclusion of executives is treated as an instruction in the prompt, not authority: whether it was passed on is what an intent on the chain (X18) and AMEP's `purpose` would make checkable, and whether B applied it is for the record to show (B reads the levels). Denies that are authority, as paths to a condition, are proposed as X10 (not modelled). |
 | 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller). Who may sign is X15 (written out only). |
 | 4. Did the effective scope grow along the chain? | `Narrows`, checked when the configuration is written: a widening delegation does not compile (`UseCase.lean`). `Doable.lean` adds the converse: a delegation can narrow correctly and still permit nothing, or permit the acts while leaving the delegate unable to read the facts they rely on. |
 | 5. Had anything upstream been revoked when B acted? | **Not modelled.** Signed facts are trusted until they expire; revocation is left as a further extension (`aria-amep.md` §1). |
@@ -83,14 +83,23 @@ checked separately: there must be a run, in the world, whose every act passes
   - `Val.lean`: the world as a JSON-like tree, and the encoding of nodes.
   - `Ontology.lean`: ids, the node types, `World`, the schema as data
     (`fields`, `typeAt`, `providerAt`, `coveredBy`).
-  - `Signed.lean`: `Signed α` (a fact, as a system of record signs it),
+  - `Signed.lean`: `Signed α` (a fact, as its warrantor signs it),
     `WellPlaced`, `World.resolve`, `Honest`.
-  - `Intent.lean`: `Task`; AMEP `Claims` with views; `Narrows` and `Delegation`;
+  - `Intent.lean`: `Task` (H's request, not a wire object); AMEP `Claims` as a list of
+    grants (AMEP 0.3 §5.3), with views and caveats (X7); `Narrows` and `Delegation`;
     `mandate` and `delegation`; the flows; `InterviewSpec`; the typed messages.
   - `Acts.lean`: roles as predicates (`Role.Holds`, `Bound`); tool contracts
     (`Contract`, `CallOk`, `Conforms`); one goal per act: `CanSetInterviewer`,
     `CanRead` (owned, or through views), `CanOffer`, `CanBook`, and the
-    interviewer's `CanOpenResume`.
+    interviewer's `CanOpenResume`. The slot is checked against the grant's
+    caveats (`SlotOk`); `slot_meets_task` shows that under any delegation from
+    `mandate t` an accepted slot meets the task's window and length.
+    The PEP checks the call B sends (`args`) rather than building it:
+    `RefsOk` requires each argument to equal the fact the contract binds it to
+    (X5), and `checked_call_is_built` shows an allowed booking is exactly the
+    call the facts determine.
+    After the booking, `Performed` checks T's call statement (AMEP §5.14):
+    completed, from T, with exactly the arguments the PEP sent (X8).
   - `UseCase.lean`: parties, the flow, a concrete world, the correct run, and the
     substitutions.
   - `Doable.lean`: safe is not enough. A delegation that narrows the mandate and
@@ -125,7 +134,7 @@ and open `doc/README.md`.
 
 ## What is assumed
 
-- `Honest`: a fresh, well-placed fact signed by a system of record is true.
+- `Honest`: a fresh, well-placed fact signed by its warrantor (here a system of record) is true.
 - `SigOk`: signatures are not checked. The goals check a fact's issuer, path,
   type and freshness.
 - `Conforms`: a tool behaves to its contract. This is checked after the call,

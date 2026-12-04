@@ -1,12 +1,15 @@
 # AMEP delegation continuity, written out in AMEP and ARIA
 
 This is the use case modelled in `AgentActivity/` (Lean), written out as the
-artifacts each party would produce: AMEP v0.2 objects with our proposed extensions,
+artifacts each party would produce: AMEP 0.3.5 objects with our proposed extensions,
 and the ARIA 1.0 side. The values are those of `AgentActivity/UseCase.lean`.
 
 - This is not the official AMEP specification; the extensions are proposals.
-- AMEP field names are v0.2's (`spec/amep-v0.2.md` at stafordtituss/amep @031945b).
-  Anything not in v0.2 is marked `// EXT Xn` and listed in §1.
+- AMEP field names are 0.3.5's (stafordtituss/amep main @9c4f4a3, suite v0.3.12):
+  `grants` (§5.3), `args_digest` (§5.8), call statements (§5.14). The write-up was
+  first written against v0.2 (@031945b); the objects it uses have been checked
+  against 0.3.5, the rest of 0.3.5 not yet. Anything not in AMEP is marked
+  `// EXT Xn` and listed in §1.
 - ARIA terms (scope strings, `delegationDepth`, `maxDelegationDepth`, `hitlRequired`,
   Bitstring Status List, holder keys, RFC 9421 request signing) are ARIA 1.0's
   (§4, §6, §7). The JSON layout of the ARIA objects in §4 is illustrative. Check the
@@ -34,23 +37,23 @@ Contents:
 |---|---|---|---|
 | X1 | **A typed schema per namespace**, registered under §19.1, with each field's kind: `scalar`, `owned` or `ref`. | Today §19.1 registers namespace names only. Patterns cannot tell a subtree from a link to someone's personal record. | `Ontology.fields`, `typeAt` |
 | X2 | **Resources as full paths** (arrays of segments, root first), and the pattern `pre/**`, which covers a path when `pre` is a prefix and the rest crosses no `ref` edge. | Ids contain `/`, so joined strings are ambiguous. `*` has no edge meaning. | `Ontology.coveredBy`, `Path` |
-| X3 | **`kind: "fact"`**: a value, its type and its path, signed by the root's provider. | AMEP signs authority, intent and effect, but nothing about an invocation's arguments. "Is v-345 on the panel?" has no evidence object. | `Signed`, `WellPlaced` |
-| X4 | **Signer role `source`**, held by a system of record's key, permitted only for `fact` objects at paths under that provider's roots. | The four roles (issuer, host, observer, approver) have none for a system of record. | `providerAt`, `Signed.iss` |
-| X5 | **`fact_refs` on an invocation**: the facts the call relied on. The PEP checks each. | The invocation carries the adapter's projection (`declared`), not the call's arguments. | `BookingInput` |
-| X6 | **Role-relative data flows**: `<class>(<subject>)-><recipient>`, for example `pii(candidate)->candidate`. A role is a reference field reached from the invocation's resource (`candidate`: the owning application's `candidate`; `interviewer`: the interview's `interviewer`), and its type is another path (`req/panel/<e>`). A role is usable once bound, that is, once the signed facts at both paths exist: the interviewer only after step 5. A send must go to the role its flows name. The class `ref:resume` releases a reference, not content. | v0.2's flow grammar is `^[a-z_]+->[a-z_]+$` with classes self, internal, partner, external, public. There is no `pii` class, and `self` is undefined. | `Flow`, `sendTo` |
-| X7 | **`task`** on a mandate: the requisition, window, length and expiry the principal asked for. | v0.2 has no place for the intent's parameters; `purpose` is one opaque token. | `Task` |
-| X8 | **`booking_digest`** on an effect: a digest of attendees, start and length. | The effect body cannot carry what T actually booked, so the PEP cannot compare it with the record. | `BookingCall`, `BookingInput.call` |
+| X3 | **`kind: "fact"`**: a value, its type and its path, signed by the root's warrantor (X4). | AMEP signs authority, intent and effect, but nothing about an invocation's arguments. "Is v-345 on the panel?" has no evidence object. | `Signed`, `WellPlaced` |
+| X4 | **Signer role `warrantor`** (the party that warrants a value; renamed from `source`, which AMEP §12.5.1 uses for a receipt's collector), held by the key registered for a root, permitted only for `fact` objects at paths under that warrantor's roots. A warrantor may be a system of record (here the ATS, HRIS and calendar), a device or a service. It is the party trusted for the value, not necessarily the one that produced it: a gateway may warrant its sensors' readings. Where a value came from could be recorded separately, as an optional `origin`. | The four roles (issuer, host, observer, approver) have none for a party that vouches for a value. | `providerAt`, `Signed.iss` |
+| X5 | **`fact_refs` on an invocation**: the fact instances the decision used, as a flat list. It pins *which* fact was evaluated, since several may exist for one path (re-signed, refreshed, stale). Which argument each fact backs, and which constraint each supports, is not repeated per invocation: it follows from the tool contract's `bindings` (X12) and the facts' paths (X3). The arguments themselves are bound by AMEP's `args_digest` (§5.8 on the invocation, §5.14 on the call statement), salted or keyed where the arguments have few possible values. The PEP checks the call the agent sends against the facts; it does not build it. | The invocation carries the adapter's projection (`declared`), not the call's arguments, and nothing ties an argument to the fact that justifies it. | `args`, `RefsOk`, `checked_call_is_built` |
+| X6 | **Role-relative data flows**: `<class>(<subject>)-><recipient>`, for example `pii(candidate)->candidate`. A role is a reference field reached from the invocation's resource (`candidate`: the owning application's `candidate`; `interviewer`: the interview's `interviewer`), and its type is another path (`req/panel/<e>`). A role is usable once bound, that is, once the signed facts at both paths exist: the interviewer only after step 5. A send must go to the role its flows name. The class `ref:resume` releases a reference, not content. | AMEP's flow grammar is `^[a-z_]+->[a-z_]+$` with classes self, internal, partner, external, public. There is no `pii` class, and `self` is undefined. | `Flow`, `sendTo` |
+| X7 | **Caveats** (a placeholder): `caveats` in the claims, each a constraint on a value an act writes or relies on, typed by the schema field it constrains (`on: "Interview.slot"`). A child keeps every caveat of its parent's (I1; syntactic for now). The constraint language is for the facts-layer profile; the one here, an interval and a length, is ordered comparisons on one field, which narrows decidably. Earlier drafts proposed a `task` object; its requisition is the root of `resources`, its expiry the claims' `exp`, and the rest of the request is the prompt (X18). | AMEP 0.3.5 has `purpose` (checked at the effect, §5.8.3) and `limits` (quantities, §7.6), but nothing constrains the values an act sets. Caveats sit at claim level because §5.3 makes a grant that is not exactly `{actions, resources}` malformed. | `Caveat`, `Claims.caveats`, `SlotOk` |
+| X8 | **What `completed` asserts** (a clarification, not a field; `booking_digest` is withdrawn): AMEP 0.3's call statement (§5.14) already binds the arguments the performer received (`args_digest`, compared with the invocation's by rule 3) and the exact invocation (`invocation_digest`), minted on the execution path. What remains is a reading: a statement that says `completed` with an `args_digest` asserts that the effects executed are those the arguments describe. A server that changes the arguments (rounds a slot, adds a room) reports what it executed instead, for example as an `executed_args_digest`. | Rule 3 detects arguments changed between host and server, but nothing says the server then executed those arguments: a calendar that received slot 1000 and booked 1100 issues a statement whose digest matches. | `CallStatement`, `Performed` |
 | X9 | **Views on references**: a delegation types a `ref` field with a *view*, a restriction of the target's type to a subset of its fields, where a kept reference may name a view of its own target. A read may start at a covered reference field, follow the signed reference facts one view at a time, and end at a kept field. View names are distinct within a claim set, since typings refer to views by name. Views may keep several fields (`Person|{name, phone}`). Along the chain a child may type a reference with any sub-view of its parent's typing of it: same base, kept fields a subset, nested views sub-views, and an id kept without following it below following it. A reference field may be a list (`Requisition.panel`): a read then starts at one element, `<owner>/<field>/<id>`, and the first hop is the signed entry there, whose value must be that id. Every hop's value must be an id of the view's base type, as its root says, not only as the signer declares: otherwise a `Person` reference holding an employee id would be followed into the employment, and the signer of the next hop would depend on what the id turned out to be. | B must read the interviewer's free/busy, a separate root, and nothing else of the record; and may read the candidate's name, but not their email address. To choose an interviewer, B must read who is on the panel and, for each member, their level and free time, before setting anyone. | `View`, `RefView`, `Claims.views`/`typing`, `CanRead`, `refAnchor?`, `hopOk` |
-| X10 | **Denies as paths to a condition**: a deny is a path from the act's resource, through references, ending in a condition on a value, role-relative: `deny: interviewer.level = executive`. A child must keep every parent deny. A deny is discharged only by a positive signed fact at its path whose value differs: the `level` fact is required, not checked if present. | v0.2's `deny_resources` is a prefix of resource names (`calendar:interview/executive/*`). It relies on a naming convention, the untrusted namer decides the name, and the condition lies on the far side of a reference (interview → interviewer → level), which prefix patterns cannot reach. | — (not modelled. The scenario's executive rule, its example, turned out to be H's instruction in the prompt rather than authority; see §5, step 5) |
+| X10 | **Denies as paths to a condition**: a deny is a path from the act's resource, through references, ending in a condition on a value, role-relative: `deny: interviewer.level = executive`. A child must keep every parent deny. A deny is discharged only by a positive signed fact at its path whose value differs: the `level` fact is required, not checked if present. | AMEP's `deny_resources` is a prefix of resource names (`calendar:interview/executive/*`). It relies on a naming convention, the untrusted namer decides the name, and the condition lies on the far side of a reference (interview → interviewer → level), which prefix patterns cannot reach. | — (not modelled. The scenario's executive rule, its example, turned out to be H's instruction in the prompt rather than authority; see §5, step 5) |
 | X11 | **The caller as a recipient**: a flow `<class>(<subject>)->caller` is data returned into the invoking agent's context. Grants say whether the agent may see it; the task grants none. | AMEP's recipient classes have no class for the agent's context, so "may cause, but may not see" cannot be stated, and lineage only detects a leak at the next egress. | `Role.caller` |
-| X12 | **Tool contracts**: an interpretation carries the tool's published type: its action, its effect class, the flows it releases to which roles, and the flows it returns to the caller. A contract fits a grant when its action is granted, its effect class is at or below the grant's `ceiling`, and its flows are granted. The PEP checks the call against it before execution; the effect receipt must be the contract instantiated with the call's bindings. | The chain must carry the right to *cause* `pii(candidate)->candidate`, but no agent on it should read the PII. The tool reads it from the system of record; the contract fixes where it goes. | `Contract`, `CallOk`, `Conforms`, `conforming_effect_granted` |
-| X13 | **Signer identity**: every `kid` is a resolvable key id whose controller is a party, and the verifier checks that the controller is the party the object says acted, as well as the role. For a person without a DID, the HRIS attests the key as a fact at `hris:person/<id>/keys/<kid>` (X3). | A v0.2 proof names a key, not a party, and §4.1 leaves key-to-party binding to deployments. Nothing ties `h-1` to H. | — (chain layer, not yet modelled) |
+| X12 | **Tool contracts**: an interpretation carries the tool's published type: its action, its effect class, the flows it releases to which roles, and the flows it returns to the caller. It also declares its `bindings`: for each argument backed by a fact, the path of that fact relative to the invocation's resource (`resource`, `resource/slot`, or a role such as `role:candidate`, X6), so that the PEP and an auditor know which fact each argument must equal (X5). A contract fits a grant when its action is granted, its effect class is at or below the grant's `ceiling`, and its flows are granted. The PEP checks the call against it before execution; the effect receipt must be the contract instantiated with the call's bindings. | The chain must carry the right to *cause* `pii(candidate)->candidate`, but no agent on it should read the PII. The tool reads it from the system of record; the contract fixes where it goes. | `Contract`, `CallOk`, `Conforms`, `conforming_effect_granted`; the bindings are `BookingInput.call` |
+| X13 | **Signer identity**: every `kid` is a resolvable key id whose controller is a party, and the verifier checks that the controller is the party the object says acted, as well as the role. For a person without a DID, the HRIS attests the key as a fact at `hris:person/<id>/keys/<kid>` (X3). | An AMEP proof names a key, not a party. 0.3.5's `operator` (§12.5) maps a key to an organisation, but nothing checks that the key's controller is the party the object says acted. Nothing ties `h-1` to H. | — (chain layer, not yet modelled) |
 | X14 | **Proposals**: `kind: "proposal"`, signed by the party asking for an authority object: the principal for a mandate (to the issuer), the parent's subject for a delegation. The object issued carries `proposal: <digest>`, and its claims, subject or delegate, and parent must equal the proposal's. | The trace cannot show that H asked for m-1, or that A asked for d-1. The signer of the result is not the party who asked. | — |
-| X15 | **Who may sign a delegation**: its signer is bound to the parent's subject (`subject_agent`, or the parent delegation's `delegate`) or to the root mandate's principal, and its proposer, when there is one, is the parent's subject. A delegation names its `delegate` (a v0.2 field, here required). | §5.5 says "signed by the delegating party" but does not say who that may be for a given parent, so any `issuer`-role key could sign a child of m-1. | — |
+| X15 | **Who may sign a delegation**: its signer is bound to the parent's subject (`subject_agent`, or the parent delegation's `delegate`) or to the root mandate's principal, and its proposer, when there is one, is the parent's subject. A delegation names its `delegate` (an AMEP field, optional there, here required). | §5.5 says "signed by the delegating party" but does not say who that may be for a given parent, so any `issuer`-role key could sign a child of m-1. | — |
 | X16 | **The actor's own signature on an invocation**: `actor_proof`, by the actor's holder key over the invocation body, beside the host's `proof`. The actor must be the delegate of the invocation's `authority_ref`. | Invocations are signed by the host. The actor's own signature is only in the ARIA HTTP request, which the packet does not keep. | — |
-| X17 | **The performer signs**: a tool's contract is its own object, `kind: "contract"`, signed by the tool's provider (new role `provider`); the interpretation cites it by digest. An effect is signed by the party that performed it. | The contracts were signed by host-B, B's own side, and the offer's effect by the ATS, though the emailer sent it. | `Contract` (unsigned) |
+| X17 | **The performer signs**: a tool's contract is its own object, `kind: "contract"`, signed by the tool's provider (new role `provider`); the interpretation cites it by digest. An effect is recorded by the party that performed it, or, where the performer signs nothing (an external API), by a fact whose origin is the performer, warranted by a party other than the actor: whoever dereferenced the performer's handle (`backend_receipt`). Its strength, weakest last: the performer's signature, a TLS attestation of the performer's reply, an independent fetcher. This adds to I10 ("other than the actor") and does not replace it: when the actor is the performer, only I10 gives independence. | The contracts were signed by host-B, B's own side, and the offer's effect by the ATS, though the emailer sent it. I10 accepts any observer other than the actor, and an observer that did not perform the effect can attest the call, not the effect. | `Contract` (unsigned) |
 | X18 | **The intent on the chain**: the mandate states the principal's capabilities; the intent is a chain element (`parent`, `subject_agent`, checked by I1) directly below it, and every invocation's chain passes through exactly one; `intent_ref` and `derivation` are withdrawn. The intent carries signed `provenance`: `ui` (signed by the principal) or `interpreted` (the interpreter's X14 proposal citing `prompt_ref`, confirmed by the principal's signature). | The IntentCertificate has no parent and is never checked against the mandate; it applies only when the invocation cites it, which the agent's host decides; `confirmed` is an unsigned label. Prompt → intent, the riskiest interpretation, has no evidence. It is also how an instruction that is not authority becomes traceable: H's "shortlisted" and "not an executive" are in the prompt, not the claims (§5, steps 2–3 and 5). The intent records that H gave them; `purpose`, which ⊑ keeps when the parent binds one, carries them down the chain; whether an agent applied one is judged from the facts it read before acting. | — (backlog) |
-| X19 | **Actions typed by their object**: the namespace registry (X1) gives each non-read action the node type it acts on, and the one field it writes if it writes a field: `ats.interview.write` → `Interview.interviewer`; `calendar.book` and `communication.send_to_subject` → `Interview`. A grant holding the action permits it only on covered paths of that shape. A field no action names is written by its system of record alone: the interview's `slot`, from the candidate's reply. | v0.2's actions and resources are independent pattern lists. Holding `calendar.book` over an interview's subtree permits booking its `slot` field or the candidate reference, and holding `ats.interview.write` there permits writing the slot, which lets the agent choose for the candidate. | `actionTargets`, `ActsOn`, `Grant.Permits` |
+| X19 | **Actions typed by their object**: the namespace registry (X1) gives each non-read action the node type it acts on, and the one field it writes if it writes a field: `ats.interview.write` → `Interview.interviewer`; `calendar.book` and `communication.send_to_subject` → `Interview`. A grant holding the action permits it only on covered paths of that shape. A field no action names is written by its system of record alone: the interview's `slot`, from the candidate's reply. | AMEP 0.3's `grants` (§5.3) confine each action to its own grant's resources, and d-1 uses them (three grants, step 4). That does not reach the field. Resources are prefixes, so a grant over the interview covers its `slot` and its fields: holding `calendar.book` there would permit booking the `slot` field, and holding `ats.interview.write` there would permit writing the slot, which lets the agent choose for the candidate. Nor does it help a wildcard grant such as m-1's `req-1042/**`, where `ats.interview.write` reaches every interview's slot. Exact-path resources would let a grant name `…/i-354/interviewer` alone, making part of X19 expressible per grant; the rest, what each action acts on, is a fact about the schema and belongs with X1. | `actionTargets`, `ActsOn`, `Claims.Permits` |
 
 Signed facts are trusted until they expire and are never re-queried (decided).
 Revocation before expiry, through a status entry per node with epochs rippling up
@@ -121,11 +124,11 @@ Example paths and their types:
   "h-1":      { "kid": "h-1",      "alg": "Ed25519", "roles": ["issuer"] },   // H: signs d-1
   "host-a":   { "kid": "host-a",   "alg": "Ed25519", "roles": ["host"] },     // A's host
   "host-b":   { "kid": "host-b",   "alg": "Ed25519", "roles": ["host"] },     // B's host, and its PEP
-  "ats-1":    { "kid": "ats-1",    "alg": "Ed25519", "roles": ["source", "observer"],  // EXT X4
+  "ats-1":    { "kid": "ats-1",    "alg": "Ed25519", "roles": ["warrantor", "observer"],  // EXT X4
                 "source_roots": ["ats:requisition/"] },                               // EXT X4
-  "hris-1":   { "kid": "hris-1",   "alg": "Ed25519", "roles": ["source"],             // EXT X4
+  "hris-1":   { "kid": "hris-1",   "alg": "Ed25519", "roles": ["warrantor"],          // EXT X4
                 "source_roots": ["hris:employee/", "hris:person/"] },
-  "cal-1":    { "kid": "cal-1",    "alg": "Ed25519", "roles": ["source", "observer"],  // EXT X4
+  "cal-1":    { "kid": "cal-1",    "alg": "Ed25519", "roles": ["warrantor", "observer"],  // EXT X4
                 "source_roots": ["calendar:freebusy/"] } }
 ```
 
@@ -162,7 +165,7 @@ controller is a party:
 | contracts c-comm, c-cal | the tools' providers | `comm-1`, `cal-1` | provider (EXT X17) |
 | interpretations | B's host | `host-b` | host |
 | invocations | B, through its host | `b-holder` (`actor_proof`), `host-b` (`proof`) | holder (EXT X16); host |
-| facts f-0 … f-11 | the systems of record | `ats-1`, `hris-1`, `cal-1` | source (EXT X4) |
+| facts f-0 … f-11 | the systems of record, as warrantors | `ats-1`, `hris-1`, `cal-1` | warrantor (EXT X4) |
 | effects | the performer | `ats-1` (ATS writes), `comm-1` (the offer), `cal-1` (the booking) | observer (EXT X17) |
 
 ---
@@ -225,7 +228,9 @@ Content-Type: application/json
 Signature-Input: sig1=("@method" "@target-uri" "content-digest");keyid="did:aria:acme.example:scheduling-agent#holder";alg="ed25519"
 Signature: sig1=:…:
 
-{ "interview": "ats:interview/i-354",
+{ "call": { "interview": "ats:interview/i-354", "slot": { "start": 1000, "stop": 1060 },
+            "candidate": "hris:person/q-1234", "interviewer": "hris:employee/v-345",
+            "link": [ …, "ats:interview/i-354" ] },          // B's call, which the PEP checks (X5)
   "amep_packet_ref": "pkt-1",
   "fact_refs": ["f-1", "f-3", "f-4", "f-5", "f-7", "f-8"] }
 ```
@@ -260,7 +265,6 @@ H asks the issuer for the mandate, naming the agent and the claims:
   "principal": "hris:person/H",
   "subject_agent": "did:aria:acme.example:recruiting-agent",
   "claims": { … },                                              // exactly m-1's claims
-  "task": { … },                                                // exactly m-1's task
   "proof": { "kid": "h-1", "alg": "Ed25519", "sig": "…" } }     // H (EXT X13, fact f-11)
 ```
 
@@ -273,7 +277,7 @@ principal, and issues:
   "issuer": "did:web:auth.acme.example",
   "subject_agent": "did:aria:acme.example:recruiting-agent",
   "proposal": "sha256(canon(r-1))",                             // EXT X14
-  "claims": {
+  "claims": {                                                  // one grant, in the plain form (§5.3)
     "actions": ["ats.read", "ats.interview.create", "ats.interview.write",
                 "calendar.read", "hris.read", "communication.send_to_subject", "calendar.book"],
     "resources": [["ats:requisition/req-1042", "**"]],         // EXT X2
@@ -289,11 +293,15 @@ principal, and issues:
                 "ats:Application.candidate": "Person|name",
                 "ats:Requisition.panel":     "Employee|level,calendar" },
     "ceiling": "external_send",
+    "caveats": [{ "on": "Interview.slot",                      // EXT X7
+                  "within": { "start": 900, "stop": 2000 }, "length": 60 }],
     "nbf": 0, "exp": 5000, "depth": 1 },
-  "task": { "req": "ats:requisition/req-1042",                 // EXT X7
-            "window": { "start": 900, "stop": 2000 }, "length": 60 },
   "proof": { "kid": "issuer-1", "alg": "Ed25519", "sig": "…" } }
 ```
+
+H's request has no separate task object: the requisition is the root of
+`resources`, the expiry is `exp`, and the window and length are a caveat on the
+interview's slot. Everything else H said is in the prompt (X18).
 
 Precondition for H to issue it: `req-1042/owner = H`, as fact f-0.
 
@@ -336,16 +344,19 @@ H signs it. By signing, H approves exactly what A proposed (decided 2026-11-29):
 
 ```jsonc
 { "id": "d-1", "kind": "delegation", "parent": "m-1",
-  "delegate": "did:aria:acme.example:scheduling-agent",         // v0.2, required by EXT X15
+  "delegate": "did:aria:acme.example:scheduling-agent",         // AMEP field, required by EXT X15
   "proposal": "sha256(canon(p-1))",                             // EXT X14
   "claims": {
-    "actions": ["ats.read", "ats.interview.write", "calendar.read", "hris.read",
-                "communication.send_to_subject", "calendar.book"],
-    "resources": [["ats:requisition/req-1042", "applications", "ats:application/a-778",
-                   "interviews", "ats:interview/i-354", "**"],   // EXT X2
-                  ["ats:requisition/req-1042", "applications", "ats:application/a-778",
-                   "candidate"],                               // the reference itself
-                  ["ats:requisition/req-1042", "panel"]],      // who is on it, to choose from
+    "grants": [                                                // AMEP 0.3 §5.3
+      { "actions": ["ats.read", "ats.interview.write", "calendar.book",
+                    "communication.send_to_subject", "hris.read", "calendar.read"],
+        "resources": [["ats:requisition/req-1042", "applications", "ats:application/a-778",
+                       "interviews", "ats:interview/i-354", "**"]] },   // EXT X2; the interview
+      { "actions": ["ats.read", "hris.read"],
+        "resources": [["ats:requisition/req-1042", "applications", "ats:application/a-778",
+                       "candidate"]] },                        // the reference itself
+      { "actions": ["ats.read", "hris.read", "calendar.read"],
+        "resources": [["ats:requisition/req-1042", "panel"]] } ],   // who is on it, to choose from
     "data": ["pii(candidate)->candidate", "name(interviewer)->candidate",   // EXT X6
              "ref:resume(candidate)->interviewer"],
     "views": {                                                 // EXT X9
@@ -358,6 +369,8 @@ H signs it. By signing, H approves exactly what A proposed (decided 2026-11-29):
                 "ats:Application.candidate": "Person|name",
                 "ats:Requisition.panel":     "Employee|level,calendar" },
     "ceiling": "external_send",
+    "caveats": [{ "on": "Interview.slot",                      // EXT X7, kept from m-1
+                  "within": { "start": 900, "stop": 2000 }, "length": 60 }],
     "exp": 4000, "depth": 0 },
   "proof": { "kid": "h-1", "alg": "Ed25519", "sig": "…" } }
 ```
@@ -367,9 +380,20 @@ is signed by H, m-1's `principal`, which X15 permits; d-1's claims, parent and
 delegate equal p-1's (X14); and d-1 names B, so every invocation under it must
 have B as its actor (X16).
 
-I1 (child within parent) holds: the actions are a subset, the resources lie under
-`req-1042/**` through owned edges only, each typing is a sub-view of the mandate's typing of the same reference,
-the expiry is earlier and the depth smaller. Each view fits the registered schema
+d-1's authority is three grants (AMEP 0.3 §5.3), one per resource, and an action
+is permitted only on a resource of a grant that holds it. A read through a view
+needs the read action in the grant that covers the reference it starts from:
+`hris.read` in the interview's grant for the interviewer's `calendar` field, in
+the candidate's for the name (step 6′), in the panel's for each member's level;
+`calendar.read` in the interview's and the panel's for free time. With X19 and the
+views, this split permits what one product of the same actions and resources
+would; it matters as soon as the grants differ. A candidate grant with `ats.read`
+alone refuses the name, though the interview's grant holds `hris.read` (§7, row 15).
+
+I1 (child within parent) holds: each of d-1's grants lies within m-1's one grant
+(its actions are a subset, its resources lie under
+`req-1042/**` through owned edges only), each typing is a sub-view of the mandate's typing of the same reference,
+m-1's caveat is kept, the expiry is earlier and the depth smaller. Each view fits the registered schema
 (a kept field exists on the base; a kept reference names a view of its target).
 In Lean, `(delegation task a778 i354 4000).Narrows (mandate task)`.
 
@@ -463,6 +487,7 @@ refused.
   "declared": { "action": "communication.send_to_subject",
     "resource": [ …, "ats:interview/i-354" ],                   // the record the send is about
     "effect": "external_send" },
+  "args_digest": "sha256(canon({interview:i-354, candidate:q-1234, slots:[[1000,1060],[1500,1560]]}))",
   "fact_refs": ["f-1"],                                         // the application's candidate
   "proof": { "kid": "host-b", "alg": "Ed25519", "sig": "…" } }
 
@@ -488,6 +513,8 @@ it:
   "effect": "external_send",                                    // ≤ d-1's ceiling
   "releases": ["pii(candidate)->candidate"],
   "returns": [],                                                // B gets a receipt only
+  "bindings": { "/interview": "resource",                       // EXT X12, X5: argument ← fact
+                "/candidate": "role:candidate" },               // the slots: constraints, no fact
   "proof": { "kid": "comm-1", "alg": "Ed25519", "sig": "…" } }  // the provider, not host-B
 
 { "id": "a-comm", "kind": "interpretation", "source": "curated",
@@ -499,7 +526,10 @@ it:
 T's contract is `c-cal`, signed by `cal-1`, and cited by `a-cal` in the same way.
 
 The PEP checks i-3 against it: the action is in d-1, i-354 is covered, every
-flow in the contract is in d-1's `data`, and `candidate` is bound (f-1). Nothing
+flow in the contract is in d-1's `data`, `candidate` is bound (f-1), and the call
+names i-354 and f-1's value, as the bindings say (X5). The offered slots are B's
+choice: no fact equals them, and they are checked against the window and the
+interviewer's free time instead. Nothing
 in the contract goes to the caller, so the PII never enters B's context. After
 the send, e-3's `released` and `recipient` must equal the contract instantiated
 with f-1: `pii(candidate)->hris:person/q-1234`.
@@ -556,14 +586,47 @@ The invocation:
     "resource": [ "ats:requisition/req-1042", "applications", "ats:application/a-778",
                   "interviews", "ats:interview/i-354" ],
     "effect": "write_shared" },
-  "fact_refs": ["f-1", "f-3", "f-4", "f-5", "f-7", "f-8"],   // EXT X5
+  "args_digest": "sha256(canon({interview:i-354, slot:[1000,1060], candidate:q-1234, interviewer:v-345, link:[…]}))",
+  "fact_refs": ["f-1", "f-3", "f-4", "f-5", "f-7", "f-8"],   // EXT X5: the instances used
   "derived_from": ["i-1", "i-2", "i-3"],
   "proof": { "kid": "host-b", "alg": "Ed25519", "sig": "…" } }
 ```
 
+T's contract, which `a-cal` cites:
+
+```jsonc
+{ "id": "c-cal", "kind": "contract", "tool": "a-cal@v1",        // EXT X12, X17
+  "action": "calendar.book",
+  "effect": "write_shared",
+  "releases": ["pii(candidate)->candidate", "name(interviewer)->candidate",
+               "ref:resume(candidate)->interviewer"],
+  "returns": [],
+  "bindings": { "/interview":   "resource",                     // EXT X12, X5: argument ← fact
+                "/link":        "resource",
+                "/slot":        "resource/slot",                // f-4
+                "/candidate":   "role:candidate",               // f-1
+                "/interviewer": "role:interviewer" },           // f-3
+  "proof": { "kid": "cal-1", "alg": "Ed25519", "sig": "…" } }
+```
+
+The PEP checks i-4; it does not build it. It forwards B's call if the check
+passes, so the check must compare the call with the facts. The PEP's input is
+`BookingInput`: the call (`args`), the target, and each fact in the field its
+type gives it. Those field names are the contract's bindings, so `fact_refs`
+needs no per-argument map. The facts are presented by B or fetched by the PEP,
+and each fact's signature, freshness and warrantor's standing are verified
+before the check. An auditor can rebuild the input from the packet (the call,
+bound by `args_digest`, and the facts `fact_refs` names) and run the same
+check. In the Lean this is `RefsOk` (the call equals
+`BookingInput.call`, the call the facts determine), a conjunct of `CanBook`, and
+`checked_call_is_built`: an allowed call is exactly the call a PEP would have
+built from the facts. f-5, f-7 and f-8 back no argument; they support conditions
+(the interviewer is on the panel and free for the slot), and their paths follow
+from the target and the arguments.
+
 ### Step 11: T creates the meeting
 
-The PEP erases the attestations (`BookingInput.call`) and calls T with ids, not
+The PEP forwards B's call, checked equal to `BookingInput.call`, to T: ids, not
 data: the interview, the slot, the candidate q-1234 and the interviewer v-345.
 T builds two invitations. To q-1234, the slot and the interviewer's name, which
 T looks up itself at the HRIS, under its own access: v-345's `person` (f-10),
@@ -581,13 +644,28 @@ candidate's personal data.
     "released": ["pii(candidate)->candidate", "name(interviewer)->candidate",  // EXT X6
                  "ref:resume(candidate)->interviewer"],
     "t": 1501 },
-  "booking_digest": "sha256(canon({attendees:[q-1234,v-345], start:1000, length:60}))",  // EXT X8
+  "invocation_digest": "sha256(canon(i-4))",
   "fact_refs": ["f-10", "f-9"],                                  // the facts T relied on (as X5)
-  "backend_receipt": "evt-9f2c",
+  "backend_receipt": "evt-9f2c",                                 // the event T created
+  "proof": { "kid": "cal-1", "alg": "Ed25519", "sig": "…" } }
+
+{ "id": "s-4", "kind": "call_statement", "invocation": "i-4",
+  "observed_by": "service:calendar.acme.example",
+  "disposition": "completed", "effect_count": 1, "t": 1501,
+  "invocation_digest": "sha256(canon(i-4))",
+  "args_digest": "sha256(canon({interview:i-354, slot:[1000,1060], candidate:q-1234, interviewer:v-345, link:[…]}))",
   "proof": { "kid": "cal-1", "alg": "Ed25519", "sig": "…" } }
 ```
 
-The PEP compares `booking_digest` with the digest of its own `BookingInput.call`.
+The arguments in i-4's `args_digest` are B's call, which the PEP checked equals
+the call the signed facts determine (X5, `checked_call_is_built`). AMEP §5.14 rule 3 compares s-4's `args_digest`
+with i-4's: had the call been changed between the host and T, they would differ.
+No extra call to the calendar is needed. What AMEP does not yet say is that
+`completed` means T executed those arguments (X8, reduced to that reading):
+in the Lean, `Performed` requires a completed statement from T whose arguments
+are exactly the call. A deployment that wants more than T's word can have an
+auditor read the event back later (`evt-9f2c`), but when T holds the record that
+is a second statement from the same party, not a second witness.
 
 ### Step 12: the interviewer opens the résumé
 
@@ -614,19 +692,22 @@ packet.
 
 ## 6. What the verifier checks
 
-AMEP v0.2's core checks run unchanged: signatures and signer roles, I1
-(attenuation), the meet, I3 (approved interpretation), I5 (data flows), I6 and I7
-(revocation and status), I8 (approval single use), I9 and I10 (executed resource,
-observer independence).
+AMEP 0.3.5's checks run unchanged: signatures and signer roles; I1 (attenuation,
+with §5.3's rule that each of d-1's grants lies within one of m-1's), the meet; I2
+(each effect within one grant, §5.3; the call statement's `args_digest` against the
+invocation's, §5.14 rule 3); I3 (approved interpretation); I5 (data flows); I6 and
+I7 (revocation and status); I8 (approval single use); I9 and I10 (executed
+resource, observer independence).
 
 The extensions add, for each invocation with `fact_refs`:
 
 | Check | Lean |
 |---|---|
-| Each fact's key holds `source` for the fact's root (X4). | `providerAt` |
+| Each fact's key holds `warrantor` for the fact's root (X4). | `providerAt` |
 | Each fact's path is well typed in the registered schema, and `type` is the type there (X1, X3). | `typeAt`, `WellPlaced` |
 | Each fact is fresh at the invocation time: `iat ≤ t < exp`. | `At` |
 | Each fact sits at exactly the path the action needs, built from the invocation's resource and the values of other facts. | `At … (i.ivPath ++ [..])` |
+| Each argument the contract binds equals the value of the fact at its bound path, and `args_digest` is the digest of those arguments (X5, X12). | `RefsOk` |
 | The values satisfy the action's conditions. | the rest of `CanBook` |
 | The declared resource is the one the grant names, and the action is in the grant. | `leaf` conjuncts |
 
@@ -635,7 +716,7 @@ And, for who did what (none of it in the Lean yet):
 | Check | Extension |
 |---|---|
 | Every signature's key resolves to a party, and that party is the one the object says produced it: the proposer, the issuer, the delegating party, the actor, the provider, the observer. | X13 |
-| m-1 cites a proposal signed by its principal, with the same claims, subject and task. | X14 |
+| m-1 cites a proposal signed by its principal, with the same claims and subject. | X14 |
 | d-1 cites a proposal signed by m-1's subject, with the same claims, parent and delegate. | X14, X15 |
 | d-1's signer is m-1's principal or m-1's subject. | X15 |
 | Each invocation's actor is d-1's `delegate`, and its `actor_proof` is by the actor's holder key. | X15, X16 |
@@ -659,21 +740,26 @@ refuses it).
 | 2 | Book under a rejected application (a-900 throughout) | d-1's resources: a-900's interviews are not under them |
 | 3 | An interviewer not on the panel (v-777), reusing v-345's panel fact | f-5's path must end in the interviewer's id |
 | 4 | An executive on the panel (v-901) | Not refused, and should not be: H's instruction is in the prompt, not the authority. The record shows B read f-6 (step 5) |
-| 5 | A slot outside the window | `task.window` |
+| 5 | A slot outside the window | d-1's caveat on `Interview.slot` (X7) |
 | 6 | A slot the interviewer is not free for | f-8 must contain the slot |
 | 7 | Someone else's free/busy (v-777's) | f-8's path must start with f-7's value |
-| 8 | A slot of the wrong length | `task.length` |
+| 8 | A slot of the wrong length | d-1's caveat on `Interview.slot` (X7) |
 | 9 | A grant for another interview (i-999) | the leaf's resource must be i-354's path |
-| 10 | Another requisition's task | `task.req = req` |
+| 10 | An interview under another requisition (req-2000) | d-1's resources: they lie under req-1042 |
 | 11 | Expired facts | `now < exp` |
 | 12 | A panel entry whose value is not the entry's own id, to read someone else's level | the first hop's value must be the anchor's last segment |
 | 13 | A panel member's level read through the interview, where the view keeps only `calendar` | `Employee|calendar` |
 | 14 | A grant without `calendar.book` | the leaf's actions |
+| 15 | The candidate's name, under a d-1 whose candidate grant holds only `ats.read` (the interview's grant holds `hris.read`) | one grant must hold the read action and cover the reference it starts from (AMEP 0.3 §5.3) |
+| 16 | T books another slot, or another interviewer, than it was called with (not B's substitution: T's) | if T received other arguments, `args_digest` (§5.14 rule 3); if it received the right ones and booked others, only the reading X8 asks for: `completed` asserts the arguments were executed (`Performed`) |
+| 17 | The right facts, but another interviewer, slot or candidate in the call B sends | the contract's bindings: each bound argument must equal its fact (X5, `RefsOk`) |
 
-In v0.2 alone, every one of these produces a packet whose AMEP checks pass (and
-4 should): the
-declared action and resource are within d-1, and nothing in the packet speaks to
-the arguments. Changing a signed value in place is a forgery, refused by the
+Against AMEP 0.3.5 alone, without the extensions: rows 2, 9, 10 and 14 are refused
+where the declared resource or action itself falls outside d-1 (I2), row 15 by
+§5.3's grants, and the first half of row 16 by §5.14 rule 3. Every other row
+produces a packet whose AMEP checks pass (and 4 should): the declared action and
+resource are within d-1, and nothing in the packet ties the arguments to facts,
+constrains the slot, or says what may be seen through a reference. Changing a signed value in place is a forgery, refused by the
 signature check (modelled as `SigOk`, not yet wired into `CanBook`).
 
 ---
@@ -723,21 +809,24 @@ first two are now in the Lean (`Acts.lean`, `Intent.lean`) and checked in
 
 ## 9. Lean ↔ AMEP ↔ ARIA
 
-| Lean (`AgentActivity/`) | AMEP v0.2 + extensions | ARIA 1.0 |
+| Lean (`AgentActivity/`) | AMEP 0.3.5 + extensions | ARIA 1.0 |
 |---|---|---|
 | `Person`, `Employee`, … (ids) | resource path segments (X2) | DIDs for agents only |
 | `fields`, `typeAt`, `coveredBy` | schema registry (X1), `**` (X2) | — |
 | `World`, nodes | the systems of record (not in a packet) | — |
-| `Signed α`, `WellPlaced` | `kind: "fact"` (X3), role `source` (X4) | VC 2.0 credential |
-| `Honest w` | the trust placed in `source` keys | issuer trust |
-| `Task` | `task` on the mandate (X7) | — |
-| `Claims`, `mandate`, `delegation` | mandate m-1, delegation d-1 | delegation credential, scopes |
-| `Claims.Narrows` | I1 | §6 "scope can only narrow" |
+| `Signed α`, `WellPlaced` | `kind: "fact"` (X3), role `warrantor` (X4) | VC 2.0 credential |
+| `Honest w` | the trust placed in `warrantor` keys | issuer trust |
+| `Task` | H's request, not a wire object: `req` is the root of `resources`, `exp` the claims' `exp`, `window` and `length` a caveat (X7) | — |
+| `Caveat`, `SlotOk`, `slot_meets_task` | `caveats` (X7) | — |
+| `Grant`, `Claims`, `mandate`, `delegation` | a grant (`grants`, AMEP 0.3 §5.3); mandate m-1 (one grant), delegation d-1 (three) | delegation credential, scopes |
+| `Claims.Narrows` | I1 (each child grant within one parent grant) | §6 "scope can only narrow" |
 | `Flow`, `taskFlows` | `data` (X6) | — |
 | `Offer`, `ToCandidate`, `ToInterviewer`, `ResumeLink` | sends with role-relative recipients (X6) | — |
 | `View`, `RefView`, `CanRead` | `views`, `typing`, `via` (X9) | — |
 | `CanOpenResume` | the ATS's own policy (outside the packet) | — |
 | `InterviewSpec` | what a correct effect is (not expressible) | — |
 | `SetInterviewerInput` … `BookingInput`, `Can…` | invocations i-1 … i-4 with `fact_refs` (X5); the PEP's checks | AP requests signed by B |
-| `BookingInput.call` | the call to T; `booking_digest` (X8) | — |
+| `BookingInput.args`, `OfferInput.args`, `RefsOk`, `checked_call_is_built` | the call the agent sends: its arguments, bound by `args_digest` (§5.8); which fact each must equal, the contract's `bindings` (X5, X12) | the AP request body |
+| `BookingInput.call` | the call the facts determine; B's call must equal it | — |
+| `CallStatement`, `Performed` | T's call statement (§5.14): `args_digest`, `disposition`, `effect_count`; X8 as a reading of `completed` | — |
 | `SigOk` | `proof` on each object | holder-key and issuer signatures |
