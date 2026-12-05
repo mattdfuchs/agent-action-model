@@ -42,14 +42,14 @@ The use case's five questions, and where each is answered here:
 | 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): each grant within one of the parent's (actions and resources, AMEP 0.3 §5.3), flows, views, ceiling, expiry, depth. H's exclusion of executives is treated as an instruction in the prompt, not authority: whether it was passed on is what an intent on the chain (X18) and AMEP's `purpose` would make checkable, and whether B applied it is for the record to show (B reads the levels). Denies that are authority, as paths to a condition, are proposed as X10 (not modelled). |
 | 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller). Who may sign is X15 (written out only). |
 | 4. Did the effective scope grow along the chain? | `Narrows`, checked when the configuration is written: a widening delegation does not compile (`UseCase.lean`). `Doable.lean` adds the converse: a delegation can narrow correctly and still permit nothing, or permit the acts while leaving the delegate unable to read the facts they rely on. |
-| 5. Had anything upstream been revoked when B acted? | **Not modelled.** Signed facts are trusted until they expire; revocation is left as a further extension (`aria-amep.md` §1). |
+| 5. Had anything upstream been revoked when B acted? | Grants: `Revocation.lean`, after AMEP §5.12, checked against AMEP's I6 vectors (`RevocationVectors.lean`) and in the scenario (`RevocationUseCase.lean`). Facts are still trusted until they expire; their revocation is not modelled. |
 
 The use case's open questions:
 
 | Open question | Here |
 |---|---|
 | 1. Binding a delegation to the delegate's DID | d-1 names its `delegate` (required by X15), and the invocation carries the actor's own signature (X16). The ARIA sub-agent credential points at d-1's claims (`aria-amep.md` §4.2). |
-| 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`); revocation status is not modelled. |
+| 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`). Revocation status must be as of each action, the effects included (AMEP rule 3): a status fetched at the call is stale for the booking that follows it (`RevocationUseCase.lean`). |
 | 4. Scope granularity below ARIA's three segments | Resources are full paths (X2) covering one interview, and reaching other people's records only through declared views (X9). |
 
 The AMEP side is written against `spec/amep-v0.2.md` at stafordtituss/amep
@@ -108,6 +108,46 @@ checked separately: there must be a run, in the world, whose every act passes
     act passes, and every fact an act relies on is one B could read under d-1
     (`Run.Obtained`). d-1 without `ats.read` passes every act and fails the
     second half.
+  - `Revocation.lean`: liveness of the chain, after AMEP 0.3.5 §5.12 (I6, I7):
+    signed revocations and statuses, effect times as well as the call's, the
+    propagation window, and the clocks of different operators. Two extensions,
+    off in AMEP's verdict: a status counts only if signed by the service the node
+    names (`standing`), and a stale, an unfetched and a failed-fetch status are
+    told apart (`statusReasons`). `pep_prevents`: if the packet's only revocation
+    evidence is the PEP's statuses, none revoked and each as of every action, the
+    verdict is neither violated (I6) nor unresolved (I7).
+  - `RevocationVectors.lean`: 40 of AMEP's conformance vectors at 9c4f4a3
+    (all 14 I6 vectors, and the I7, I2-on-the-same-clocks and positive ones that
+    bear on liveness), hand-translated; each `#guard` checks the expected
+    outcome. The 16 excluded, and why, are listed in the file.
+  - `RevocationUseCase.lean`: the scenario's m-1 and d-1 with status services.
+    A status as of the call is stale for T's later booking; revoking m-1 between
+    the call and the booking is violated, or unresolved on silent clocks, or
+    preserved inside a 60 s window; and the three cases AMEP's vectors miss:
+    revoking d-1, a status from a key with no standing, and stale vs unfetched
+    vs failed.
+  - `Capability.lean`: approval as a one-time capability from the principal.
+    A grant carries `Caveat.capability H action resource`: that act is usable
+    only through a capability signed by H, the root principal (`Narrows` keeps
+    the caveat, so no delegation drops it or changes H). The `Capability` is a
+    single-use delegation from the root: one action, one resource, a pin on the
+    body (exact, or capped: payee and unit, amount at most a maximum), a short
+    `nbf`-`exp` window, depth 0, a nonce. The resource's PEP (`Pep.step`)
+    allows a call only if the chain narrows from the mandate, the signer has
+    standing (is the party the caveat names, not merely an `approver` key),
+    the body meets the pin, the call is inside the window, the chain is live,
+    and the nonce is unused; allowing consumes it. `allowed_inject`: whatever
+    calls, delegations and capabilities subverted agents send, every allowed
+    transfer presented its own capability issued by H, whose pin the body
+    meets. `valid_used_once` is the converse. A closing note maps the
+    capability to AMEP 0.3.5's ApprovalBinding (§5.10).
+  - `CapabilityUseCase.lean`: H, A, B and the bank. d-1 dropping the caveat, or
+    naming A, fails `Narrows`; the honest payment is allowed; a replay, a
+    changed payee, amount or unit, a capability signed by A (whose key is an
+    `approver` key) or by B, an expired or not-yet-valid one, one presented by
+    A, and one on a revoked chain are refused; a capped capability allows a
+    smaller debit once; and on an adversarial trace only the honest calls get
+    through.
 - `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
   extensions (X1–X19), and the ARIA side.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.

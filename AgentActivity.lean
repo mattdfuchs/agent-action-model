@@ -5,3 +5,8 @@ import AgentActivity.Intent
 import AgentActivity.Acts
 import AgentActivity.UseCase
 import AgentActivity.Doable
+import AgentActivity.Revocation
+import AgentActivity.RevocationVectors
+import AgentActivity.RevocationUseCase
+import AgentActivity.Capability
+import AgentActivity.CapabilityUseCase

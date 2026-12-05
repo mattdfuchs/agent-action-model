@@ -217,15 +217,25 @@ def View.wellTyped (vs : List View) (v : View) : Bool :=
 inductive Caveat
   /-- `Interview.slot`: inside `within`, and `length` long. -/
   | slot (within : Interval) (length : Int)
+  /-- `action` on any resource under `resource` is usable only through a
+      one-time capability signed by `issuer` (`Capability.lean`). The caveat
+      names the action and the resource it governs because caveats sit at claim
+      level (above) and a child may regroup or narrow the parent's grants: an
+      index into the parent's grant list would not survive delegation, while
+      `(action, resource)` still picks out every child grant inside the governed
+      one. -/
+  | capability (issuer : String) (action : String) (resource : Path)
 deriving Repr, DecidableEq
 
 /-- The schema field a caveat constrains (owner type, field). -/
 def Caveat.on : Caveat → String × String
   | .slot _ _ => ("Interview", "slot")
+  | .capability _ a _ => ("Call", a)     -- the call itself, not a field it writes
 
 /-- The slot `s` meets caveat `c`. -/
 def Caveat.AllowsSlot : Caveat → Interval → Prop
   | .slot w l, s => s.Within w ∧ s.stop - s.start = l
+  | .capability _ _ _, _ => True        -- says nothing about slots
 
 instance (c : Caveat) (s : Interval) : Decidable (c.AllowsSlot s) := by
   cases c <;> unfold Caveat.AllowsSlot <;> exact inferInstance
