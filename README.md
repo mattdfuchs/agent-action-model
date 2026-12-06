@@ -228,6 +228,48 @@ checked separately: there must be a run, in the world, whose every act passes
     dropped at its capability's `exp`, and a replay after that is refused by
     the window. The protocol's and H's theorems are applied to an adversarial
     trace.
+  - `AP2.lean`: Google's Agent Payments Protocol (AP2) v0.2, our reading of
+    `google-agentic-commerce/AP2` at `e1ea56d` (not endorsed by its authors).
+    v0.2 has Checkout and Payment Mandates, each open (user-signed constraints
+    plus the agent's key in `cnf`) or closed (bound to the merchant-signed
+    `checkout_jwt` by `checkout_hash` / `transaction_id`); v0.1's Intent and
+    Cart Mandates are gone. The Merchant checks the Checkout Mandate, the
+    Credential Provider and the Merchant Payment Processor the Payment
+    Mandate; the MPP's token check is the bank of `Verifier.lean`, unchanged,
+    on a translation (instrument as account, the closed mandate's body as an
+    exact pin, the checkout id as nonce). AP2's constraints are new caveat
+    forms in `Intent.lean` (`memberOf`, `amountRange`, `lineItems`, the last a
+    perfect matching, AP2's max-flow rule); unknown ones fail.
+    `paid_only_with_mandate`: every payment on the user's instrument is bound
+    to the merchant's own signed checkout and was signed by the user (direct)
+    or lies within the user's open mandates, exercised by the agent their
+    `cnf` names, before their `exp` (autonomous); with the cart join (ours: AP2
+    states no rule that the Payment Mandate's payee and amount are the
+    checkout's) every payment constraint holds of the merchant's cart.
+    `paid_once`, `stop_signing_bound` (AP2 has no revocation: once the user
+    stops signing at `d`, nothing is paid from `d + maxLife` on). The
+    rejection-receipt rule is the agent's, not a verifier's:
+    `signer_at_most_one` for the agent's deterministic signer. Receipts after
+    the fact (OpenID AIIM case 7): `afterwards` gives "within" only with a
+    Success Payment Receipt from a processor other than the merchant, for this
+    checkout (`within_needs_processor`); the merchant's alone is "not
+    established" (`merchant_only_not_established`); and, since neither receipt
+    nor mandate names the payee's role, "within" is unreachable when the role
+    is required (`role_required_never_within`). A closing note maps AP2 to the
+    model and AMEP and lists what AP2 leaves out (revocation and the `d + L`
+    bound, delegation chains, standing).
+  - `AP2UseCase.lean`: U, SA and `merchant_1`. Human present: paid once; a
+    replay, a changed cart, another agent, an agent-signed Payment Mandate and
+    an expired one refused; without `cnf` the closed mandate is a bearer
+    token. The spec's line-items example. Human not present: within the open
+    mandates paid; over the cap, wrong merchant, unacceptable or extra item,
+    after `exp`, an unknown constraint, a malformed or mismatched open mandate
+    and another agent refused; a checkout the agent signed refused, and a
+    Payment Mandate under the cap for a cart over it paid without the join and
+    refused with it. Two checkouts under one open mandate are both paid; the
+    agent's signer releases the second only after a rejection receipt.
+    Receipts: within, not established (merchant only, merchant as processor,
+    Error, another checkout), outside (another payee or amount).
 - `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
   extensions (X1–X19), and the ARIA side.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.

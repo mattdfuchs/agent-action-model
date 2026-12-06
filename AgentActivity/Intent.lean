@@ -210,10 +210,12 @@ def View.wellTyped (vs : List View) (v : View) : Bool :=
 /-- A caveat (EXT X7, a placeholder): a constraint on a value an act writes or
     relies on, typed by the schema field it constrains (`on`). It only narrows:
     a claim set without one constrains nothing there. The constraint language is
-    for the facts-layer profile; here there is one form, ordered comparisons on
+    for the facts-layer profile. The first form is ordered comparisons on
     an interval, the simplest form that still narrows decidably. Caveats are at claim
     level, not inside a grant: AMEP 0.3.5 §5.3 makes a grant that is not exactly
-    `{actions, resources}` malformed. -/
+    `{actions, resources}` malformed. The forms after `capability` (membership
+    in a set, an amount range, line items) are the ones AP2's open-mandate
+    constraints need (`AP2.lean`); they narrow by conjunction like the rest. -/
 inductive Caveat
   /-- `Interview.slot`: inside `within`, and `length` long. -/
   | slot (within : Interval) (length : Int)
@@ -225,17 +227,33 @@ inductive Caveat
       `(action, resource)` still picks out every child grant inside the governed
       one. -/
   | capability (issuer : String) (action : String) (resource : Path)
+  /-- The value at `owner.field` is one of `allowed`, compared by id. AP2's
+      `checkout.allowed_merchants`, `payment.allowed_payees` and
+      `payment.allowed_payment_instruments` (`AP2.lean`). -/
+  | memberOf (owner field : String) (allowed : List String)
+  /-- The amount at `owner.field` is in `unit`, at most `max` and, if `min` is
+      given, at least `min`, in the unit's smallest denomination. AP2's
+      `payment.amount_range`. -/
+  | amountRange (owner field : String) (unit : String) (min : Option Int) (max : Int)
+  /-- The items at `owner.field` are exactly the requirements `reqs`: each
+      `(acceptable, quantity)` is met by `quantity` units whose ids are in
+      `acceptable`, no unit counted twice and none left over. AP2's
+      `checkout.line_items`. -/
+  | lineItems (owner field : String) (reqs : List (List String × Nat))
 deriving Repr, DecidableEq
 
 /-- The schema field a caveat constrains (owner type, field). -/
 def Caveat.on : Caveat → String × String
   | .slot _ _ => ("Interview", "slot")
   | .capability _ a _ => ("Call", a)     -- the call itself, not a field it writes
+  | .memberOf o f _ => (o, f)
+  | .amountRange o f _ _ _ => (o, f)
+  | .lineItems o f _ => (o, f)
 
 /-- The slot `s` meets caveat `c`. -/
 def Caveat.AllowsSlot : Caveat → Interval → Prop
   | .slot w l, s => s.Within w ∧ s.stop - s.start = l
-  | .capability _ _ _, _ => True        -- says nothing about slots
+  | _, _ => True                        -- the other forms say nothing about slots
 
 instance (c : Caveat) (s : Interval) : Decidable (c.AllowsSlot s) := by
   cases c <;> unfold Caveat.AllowsSlot <;> exact inferInstance

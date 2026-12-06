@@ -147,7 +147,7 @@ caveat would then name C, or name H with H's signed designation of C, and
     from, if it governs that act. -/
 def Caveat.governs (action : String) (resource : Path) : Caveat → Option String
   | .capability p a r => if a = action ∧ r.isPrefixOf resource = true then some p else none
-  | .slot _ _ => none
+  | _ => none
 
 /-- Every party the claim set's caveats require for `action` on `resource`. -/
 def issuersFor (g : Claims) (action : String) (resource : Path) : List String :=

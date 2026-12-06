@@ -13,3 +13,5 @@ import AgentActivity.CapabilityUseCase
 import AgentActivity.Verifier
 import AgentActivity.Issuance
 import AgentActivity.IssuanceUseCase
+import AgentActivity.AP2
+import AgentActivity.AP2UseCase
