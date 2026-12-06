@@ -26,18 +26,38 @@ It is never dependable on its own: there is no period in which it is good
 without the resource's check. What delegations don't give is single use; use is
 state, so the resource's PEP records consumption by nonce.
 
-**The PEP.** The bank's PEP (`Pep.step`) decides each call with what it sees:
-the call, the capability presented with it, the chain the capability hangs
-from, the time, and its own record of consumed nonces.
+**The PEP: the check-at-both alternative.** The PEP here (`Pep.step`) checks
+everything at the resource: the chain from the mandate to the capability, each
+element's signer (X15), a confirmation for each element, the caveat, and single
+use. It decides each call with what it sees: the call, the capability presented
+with it, the chain the capability hangs from, the confirmations presented with
+it, the time, and its own record of consumed nonces. This is not the design
+adopted for the bank: there the bank is a token verifier (`Verifier.lean`),
+holding only its account mapping (each account with its owner's key), and the
+chain is checked by H at issuance (`Issuance.lean`). This PEP is kept as the alternative in which the chain is
+checked at both: H checks it when issuing and the resource checks it again,
+which helps only where issuing can be wrong in a way the resource could catch
+(delegated issuing, by C as code). It is also where confirmations and the
+revocation bounds for m-1 and for d-1 are worked out; `Issuance.lean` reuses
+the chain and confirmation definitions at H.
 
-**The theorem.** A subverted A and B may sign anything with their own keys, issue
+**The theorems.** A subverted A and B may sign anything with their own keys, issue
 any delegations or capabilities, and send any sequence of calls; they cannot
 sign as H. Then every transfer the PEP allows on a governed grant has its own
 capability, issued by H, whose pin the transfer's body meets, and no capability
 is used twice (`allowed_inject`). Conversely, a capability that passes every
-other check is allowed once and refused after (`valid_used_once`).
+other check is allowed once and refused after (`valid_used_once`). Both hold for
+any `unrevoked` check. With the check made from confirmations
+(`unrevokedBy`), a revocation takes effect within a bound: once H revokes m-1
+at `d`, nothing is allowed from `d + maxLife` on, whatever A and B do
+(`revoked_root_bound`); the same for d-1 revoked by A (`revoked_link_bound`).
 
-Times are `Time` (seconds), the same clock as `Claims.exp`.
+The model proves safety properties only: what the PEP never allows. It claims
+nothing about progress (that an honest call is eventually allowed, or that a
+confirmation arrives in time).
+
+Times are `Time` (seconds), the same clock as `Claims.exp`. Clocks are shared:
+the issuers' clocks and the PEP's are the same clock (no skew is modelled).
 -/
 
 namespace AgentActivity.Capability
@@ -84,29 +104,28 @@ structure Capability where
   pin      : Pin
   nbf      : Time
   exp      : Time
-  depth    : Nat           -- 0: it cannot be passed on
+  depth    : Nat           -- 0: it cannot be passed on (not counted against its parent's depth)
   nonce    : String
+  /-- The record of the chain the issuer checked before signing, for the
+      auditor (the ids, root first; a stand-in for a digest). No PEP or
+      verifier reads it. Empty when the issuer records none (`Issuance.lean` fills it). -/
+  checked  : List String := []
 deriving Repr, DecidableEq
 
-/-- The capability as a claim set under `parent`: one grant, the most an
-    effect can be (`financial`), its own expiry and depth, and the parent's
-    caveats (which a delegation must keep). It moves no data and types no
-    reference. -/
-def Capability.claims (c : Capability) (parent : Claims) : Claims where
-  grants  := [⟨[c.action], [c.resource]⟩]
-  data    := []
-  ceiling := .financial
-  exp     := c.exp
-  depth   := c.depth
-  views   := []
-  typing  := []
-  caveats := parent.caveats
+/-- The capability lies within the grant it hangs from (I1, as for a
+    delegation: its one action and resource within one of the parent's grants,
+    the most an effect can be, `financial`, within the parent's ceiling, its
+    expiry not past the parent's) and has depth 0 itself.
 
-/-- The capability lies within its parent (I1, as for any delegation: its grant
-    within one of the parent's, the ceiling, the expiry and the depth not
-    growing) and has depth 0. -/
+    **No depth condition against the parent.** A capability does not count
+    against depth: it travels with the grant it hangs from, as that grant's
+    holder's means of exercising it once, not as a further delegation of it. So
+    a capability may hang from a grant of depth 0 (d-1 to B, who may not
+    delegate). -/
 def Capability.Within (c : Capability) (parent : Claims) : Prop :=
-  (c.claims parent).Narrows parent ∧ c.depth = 0
+  (∃ pg ∈ parent.grants, c.action ∈ pg.actions ∧
+    ∃ p ∈ pg.resources, p.isPrefixOf c.resource = true) ∧
+  EffectClass.financial.Within parent.ceiling ∧ c.exp ≤ parent.exp ∧ c.depth = 0
 
 instance (c : Capability) (p : Claims) : Decidable (c.Within p) := by
   unfold Capability.Within; exact inferInstance
@@ -148,51 +167,191 @@ instance (g : Claims) (c : Capability) : Decidable (Standing g c) := by
 
 The capability may hang from the mandate directly (H skipping a level) or from a
 delegation below it. The call carries the chain below the mandate, each element
-an id and its claims; each must narrow the one before. The PEP holds the mandate
-itself: it is in the principal's organization. -/
+a `Link`: its id, its signer, its delegate, its claims, and its deadline. The
+PEP holds the mandate itself (it is in the principal's organization), as a link
+too: id m-1, signer H, delegate A.
 
-/-- Each element narrows the one before it, starting from `p`. -/
-def linked : Claims → List (String × Claims) → Bool
+A chain is linked (`linked`) when each element narrows the one before it and is
+signed (EXT X15) by the delegate of the one before it or by the root's
+principal, who may sign anywhere below the mandate. A link's signer is
+authenticated as a capability's is: an element whose signer is an honest party
+is one that party issued, a premise of the theorems that need it
+(`revoked_link_bound`). So a subverted B cannot present a d-1 of its own under
+m-1 (m-1's delegate is A), nor one signed as A that A did not issue. -/
+
+/-- An element of a chain: a grant `id`, signed by `signer`, to `delegate`,
+    with its claims.
+
+    `signer` is the party with standing to say the element is still good (the
+    standing principle): H for m-1, A for d-1.
+
+    `deadline`: a grant has three times,
+    `nbf ≤ deadline ≤ exp`. Before its deadline the signer promises not to
+    revoke it, so it is dependable without a check; from the deadline on, each
+    use needs a confirmation from the signer. `none` is a grant with no margin,
+    deadline at its `nbf`: never dependable on its own. The deadline is the
+    link's, not the claims' (`Claims` has no `nbf` and is left unchanged); like
+    the rest of the link it is the signer's signed statement. -/
+structure Link where
+  id       : String
+  signer   : String
+  delegate : String
+  claims   : Claims
+  deadline : Option Time := none
+deriving Repr
+
+/-- Each element narrows the one before it, starting from `p`, and is signed by
+    the delegate of the one before it or by the root's `principal` (X15). -/
+def linked (principal : String) : Link → List Link → Bool
   | _, [] => true
-  | p, c :: cs => decide (c.2.Narrows p) && linked c.2 cs
+  | p, c :: cs =>
+    decide (c.claims.Narrows p.claims) &&
+    (c.signer == p.delegate || c.signer == principal) &&
+    linked principal c cs
 
 /-- The last element of the chain, or `p` if it is empty. -/
-def leaf : String × Claims → List (String × Claims) → String × Claims
+def leaf : Link → List Link → Link
   | p, [] => p
   | _, c :: cs => leaf c cs
 
 /-- Along a linked chain every caveat of the root survives to the leaf. -/
-theorem linked_keeps_caveat {cv : Caveat} :
-    ∀ (p : String × Claims) (cs : List (String × Claims)),
-      linked p.2 cs = true → cv ∈ p.2.caveats → cv ∈ (leaf p cs).2.caveats
+theorem linked_keeps_caveat {cv : Caveat} {principal : String} :
+    ∀ (p : Link) (cs : List Link),
+      linked principal p cs = true → cv ∈ p.claims.caveats → cv ∈ (leaf p cs).claims.caveats
   | _, [], _, h => h
   | p, c :: cs, hl, h => by
     simp only [linked, Bool.and_eq_true, decide_eq_true_eq] at hl
-    exact linked_keeps_caveat c cs hl.2 (hl.1.2.2.2.2.2.2 cv h)
+    exact linked_keeps_caveat c cs hl.2 (hl.1.1.2.2.2.2.2.2 cv h)
 
-/-! ## The bank's PEP -/
+/-! ## Confirmations
 
-/-- A call to the bank, as the PEP receives it: who sends it (on its own key),
-    the act, the body, and the chain the presented capability hangs from. -/
+A confirmation is the issuer's signed statement that a chain element is
+unrevoked: "`subject` is unrevoked from `asOf` until `till`, for the use
+`nonce`" (the field is `till`). Its lifetime is the issuer's promise not to
+make a revocation effective before `till`; it is the decision-time form of AMEP's propagation
+window. It counts (`Confirmation.Counts`) only
+
+* from the element's signer (standing: H for m-1, A for d-1);
+* inside its lifetime, `asOf ≤ t < till`: inclusive at the start, exclusive at
+  the end, the convention of `nbf ≤ t < exp`;
+* if the lifetime is within the PEP's bound, `till - asOf ≤ maxLife`, the same
+  bound the PEP sets on a capability's window;
+* for this use: its nonce is the presented capability's nonce. The use is
+  already single (the PEP consumes the capability's nonce), so a confirmation
+  bound to it cannot be replayed, with that capability or with another.
+
+**The capability doubles as a confirmation of its parent.** A capability H
+signs with parent m-1 is H's fresh statement that m-1 is unrevoked over the
+capability's window: H, having revoked m-1, would not issue it. So it is read as
+a confirmation (`Capability.asConfirmation`): signer, parent, `nbf`, `exp`,
+nonce. This is a derived confirmation, not a lemma, because the PEP must accept
+it as evidence (it is what makes the PEP need nothing beyond the
+capability when the capability hangs from m-1), and because H's revocation
+discipline then covers it with no special case: an H that revoked m-1 at `d`
+issues neither a confirmation of m-1 nor a capability under it with a start at
+or after `d`, which is one premise over the presented confirmations, the
+derived ones included. It counts under the same rules as any confirmation, so it
+confirms its parent only: a capability H signs under d-1 is no confirmation of
+d-1 (A issued d-1) and none of m-1 (it names only its parent; the chain above it
+is presented by the caller, not signed by H). Elements other than the
+capability's parent need their own signer's confirmation
+(`capability_confirms_root` is the special case as a lemma). -/
+
+/-- An issuer's signed statement that element `subject` is unrevoked from
+    `asOf` until `till` (exclusive), for the use `nonce`. -/
+structure Confirmation where
+  signer  : String
+  subject : String
+  asOf    : Time
+  till    : Time          -- the lifetime's end, exclusive (`until` is a Lean keyword)
+  nonce   : String
+deriving Repr, DecidableEq
+
+/-- The capability read as its signer's confirmation of its parent, over its
+    window, for its own use. -/
+def Capability.asConfirmation (c : Capability) : Confirmation :=
+  { signer := c.signer, subject := c.parent, asOf := c.nbf, till := c.exp, nonce := c.nonce }
+
+/-- Confirmation `k` counts for element `l`, for use `use`, at `t`, under the
+    lifetime bound `maxLife`. -/
+def Confirmation.Counts (maxLife : Time) (use : String) (t : Time) (l : Link)
+    (k : Confirmation) : Prop :=
+  k.subject = l.id ∧ k.signer = l.signer ∧ k.nonce = use ∧
+  k.asOf ≤ t ∧ t < k.till ∧ k.till - k.asOf ≤ maxLife
+
+instance (L : Time) (u : String) (t : Time) (l : Link) (k : Confirmation) :
+    Decidable (k.Counts L u t l) := by
+  unfold Confirmation.Counts; exact inferInstance
+
+/-- The element is dependable on its own at `t`: before its deadline. -/
+def Link.dependable (l : Link) (t : Time) : Bool := l.deadline.any (t < ·)
+
+/-- The element is unrevoked at `t` as far as the PEP can tell: before its
+    deadline, or confirmed by one of `confs`. -/
+def Link.Confirmed (maxLife : Time) (confs : List Confirmation) (use : String) (t : Time)
+    (l : Link) : Prop :=
+  l.dependable t = true ∨ ∃ k ∈ confs, k.Counts maxLife use t l
+
+instance (L : Time) (cs : List Confirmation) (u : String) (t : Time) (l : Link) :
+    Decidable (l.Confirmed L cs u t) := by
+  unfold Link.Confirmed; exact inferInstance
+
+/-! ## The chain-checking PEP (the check-at-both alternative) -/
+
+/-- A call to the resource, as the chain-checking PEP receives it: who sends it (on its own key),
+    the act, the body, the chain the presented capability hangs from, and the
+    confirmations presented for that chain. -/
 structure Call where
   actor    : String
   action   : String
   resource : Path
   body     : Transfer
-  chain    : List (String × Claims)
+  chain    : List Link
+  confs    : List Confirmation := []
 deriving Repr
 
-/-- What the bank's PEP is configured with. `live` is the chain's liveness at a
-    time, as the PEP's status checks establish it (`Revocation.PepChecked` is
-    the packet-side condition); it is a premise here, and the theorems hold for
-    any `live`. `keys` is the key set: AMEP's role check (`approver`) is made
-    too, but it is weaker than standing (see the scenario). -/
+/-- The concrete revocation check: every element of the chain, the mandate
+    `root` included, is dependable or confirmed by its signer, from the
+    confirmations presented with the call and the capability's own. -/
+def unrevokedBy (root : Link) (maxLife : Time) (call : Call) (c : Capability) (t : Time) : Bool :=
+  decide (∀ l ∈ root :: call.chain,
+    l.Confirmed maxLife (c.asConfirmation :: call.confs) c.nonce t)
+
+/-- What the chain-checking PEP is configured with (the check-at-both
+    alternative; the adopted bank is `Verifier`). `keys` is the key set: AMEP's role
+    check (`approver`) is made too, but it is weaker than standing (see the
+    scenario).
+
+    `unrevoked call c t`: the capability's chain, up to and including the root,
+    is unrevoked at `t`, as far as the PEP can establish from what it is shown.
+    It is about revocation, not temporal liveness, and the model proves safety
+    properties only (what is never allowed), with no claim of progress or
+    termination. `allowed_inject` and `valid_used_once` hold for any
+    `unrevoked`; `Pep.confirming` instantiates it with `unrevokedBy`, from the
+    confirmations presented (`Revocation.PepChecked` is the packet-side
+    condition). -/
 structure Pep where
-  rootId  : String
-  root    : Claims          -- the mandate, held by the principal's organization
-  keys    : List Key
-  maxLife : Time            -- the longest `exp - nbf` the bank accepts
-  live    : Capability → Time → Bool
+  rootId       : String
+  root         : Claims       -- the mandate, held by the principal's organization
+  principal    : String       -- the mandate's signer, H
+  rootDelegate : String       -- the mandate's delegate, A
+  rootDeadline : Option Time := none
+  keys         : List Key
+  maxLife      : Time         -- the longest `exp - nbf` (and `till - asOf`) the bank accepts
+  unrevoked    : Call → Capability → Time → Bool
+
+/-- The mandate as a link: id m-1, signer H, delegate A, its claims and deadline. -/
+def Pep.rootLink (pep : Pep) : Link :=
+  { id := pep.rootId, signer := pep.principal, delegate := pep.rootDelegate,
+    claims := pep.root, deadline := pep.rootDeadline }
+
+/-- The PEP whose revocation check is made from confirmations: `root` is the
+    mandate as a link (its id, its signer H, its delegate, its claims, its
+    deadline). -/
+def Pep.confirming (root : Link) (keys : List Key) (maxLife : Time) : Pep :=
+  { rootId := root.id, root := root.claims, principal := root.signer,
+    rootDelegate := root.delegate, rootDeadline := root.deadline, keys, maxLife,
+    unrevoked := unrevokedBy root maxLife }
 
 /-- The PEP's state: the nonces of capabilities already used. -/
 abbrev Consumed := List String
@@ -201,20 +360,23 @@ abbrev Consumed := List String
 def Pep.approverKey (pep : Pep) (kid : String) : Bool :=
   (pep.keys.find? (·.kid == kid)).any (·.roles.contains "approver")
 
-/-- Everything but single use: the chain narrows from the mandate, the
-    capability hangs from its leaf and lies within it, its signer has standing
-    there and an approver key, it was issued to the caller for exactly this act,
-    the body meets its pin, the call is inside its window (which is short), and
-    the chain is live. -/
+/-- Everything but single use: the chain is linked from the mandate (each
+    element narrowing the one before and signed by its delegate or the
+    principal), the capability hangs from its leaf and lies within it, its
+    signer has standing there and an approver key, it was issued to the caller
+    for exactly this act, the body meets its pin, the call is inside its window
+    (which is short), the chain is unrevoked, and, when the capability hangs
+    below the mandate, it is issued to the leaf's delegate. -/
 def Pep.Valid (pep : Pep) (call : Call) (c : Capability) (t : Time) : Prop :=
-  let lf := leaf (pep.rootId, pep.root) call.chain
-  linked pep.root call.chain = true ∧
-  c.parent = lf.1 ∧ c.Within lf.2 ∧
-  Standing lf.2 c ∧ pep.approverKey c.signer = true ∧
+  let lf := leaf pep.rootLink call.chain
+  linked pep.principal pep.rootLink call.chain = true ∧
+  c.parent = lf.id ∧ c.Within lf.claims ∧
+  Standing lf.claims c ∧ pep.approverKey c.signer = true ∧
   c.delegate = call.actor ∧ c.action = call.action ∧ c.resource = call.resource ∧
   c.pin.Meets call.body ∧
   c.nbf ≤ t ∧ t < c.exp ∧ c.exp - c.nbf ≤ pep.maxLife ∧
-  pep.live c t = true
+  pep.unrevoked call c t = true ∧
+  (call.chain = [] ∨ lf.delegate = c.delegate)
 
 instance (pep : Pep) (call : Call) (c : Capability) (t : Time) :
     Decidable (pep.Valid call c t) := by
@@ -313,7 +475,7 @@ theorem valid_signed_by {pep : Pep} {call : Call} {c : Capability} {t : Time}
     (hv : pep.Valid call c t) (ha : call.action = a) (hr : r.isPrefixOf call.resource = true) :
     c.signer = H := by
   obtain ⟨hl, -, -, ⟨-, hst⟩, -, -, hca, hcr, -⟩ := hv
-  have hleaf := linked_keeps_caveat (pep.rootId, pep.root) call.chain hl hcav
+  have hleaf := linked_keeps_caveat pep.rootLink call.chain hl hcav
   apply hst H
   unfold issuersFor
   rw [List.mem_filterMap]
@@ -360,6 +522,113 @@ theorem valid_used_once (pep : Pep) {st : Consumed} {call : Call} {c : Capabilit
 
 /-- An exact pin is met by its own body and by no other. -/
 theorem exact_meets_iff (b x : Transfer) : (Pin.exact b).Meets x ↔ x = b := Iff.rfl
+
+/-! ## Revocation from confirmations: the bound
+
+With `Pep.confirming`, `unrevoked` is made from confirmations, and revocation
+is modelled on the issuer's side. An issuer that revokes element `e` at decision
+time `d` issues no confirmation of `e` with `asOf ≥ d`; for H and m-1 that
+includes no capability under m-1 with `nbf ≥ d`, since a capability is read as a
+confirmation of its parent. A revoking issuer also made no promise past `d`: the
+element's deadline, if any, is at most `d`. Honest issuers set lifetimes within
+the bound, but the theorems don't need that: the PEP refuses a longer one.
+
+Then the exposure is bounded: nothing that relies on `e` is allowed from
+`d + L` on, where `L` is the PEP's lifetime bound (`maxLife`, the same for
+capabilities and confirmations). Clocks are shared (issuers' and PEP's); with a
+skew of at most `s` between them the bound would read `d + L + s`, not modelled.
+The bound is stated as `t < d + L` for every allowed attempt, which is stronger
+than "nothing at `t > d + L`". -/
+
+/-- The capability doubles as its signer's confirmation of its parent: with the
+    capability hanging from the mandate, signed by the mandate's signer, inside
+    its window and within the bound, no other confirmation is needed. -/
+theorem capability_confirms_root {root : Link} {L : Time} {call : Call} {c : Capability}
+    {t : Time} (hch : call.chain = []) (hp : c.parent = root.id) (hs : c.signer = root.signer)
+    (h1 : c.nbf ≤ t) (h2 : t < c.exp) (h3 : c.exp - c.nbf ≤ L) :
+    unrevokedBy root L call c t = true := by
+  unfold unrevokedBy
+  rw [decide_eq_true_eq]
+  intro l hl
+  rw [hch, List.mem_singleton] at hl
+  subst hl
+  exact Or.inr ⟨c.asConfirmation, List.mem_cons_self, hp, hs, rfl, h1, h2, h3⟩
+
+/-- One element: if it is confirmed at `t`, every confirmation of it its signer
+    could have presented starts before `d`, and its deadline is at most `d`,
+    then `t < d + L`. -/
+theorem confirmed_before {L d t : Time} {confs : List Confirmation} {use : String} {l : Link}
+    (hL : 0 ≤ L) (hc : l.Confirmed L confs use t)
+    (hrev : ∀ k ∈ confs, k.signer = l.signer → k.subject = l.id → k.asOf < d)
+    (hdl : ∀ dl, l.deadline = some dl → dl ≤ d) : t < d + L := by
+  rcases hc with hdep | ⟨k, hk, hsub, hsig, -, -, ht, hlife⟩
+  · unfold Link.dependable at hdep
+    cases h : l.deadline with
+    | none => rw [h] at hdep; simp at hdep
+    | some dl =>
+      rw [h] at hdep
+      have : t < dl := by simpa using hdep
+      have := hdl dl h
+      unfold Time at *; omega
+  · have := hrev k hk hsig hsub
+    unfold Time at *; omega
+
+/-- A valid attempt on a confirming PEP has every chain element confirmed. -/
+theorem valid_confirmed {root : Link} {keys : List Key} {L : Time} {call : Call}
+    {c : Capability} {t : Time} (hv : (Pep.confirming root keys L).Valid call c t) :
+    ∀ l ∈ root :: call.chain, l.Confirmed L (c.asConfirmation :: call.confs) c.nonce t := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hu, -⟩ := hv
+  exact of_decide_eq_true hu
+
+/-- **The bound, for any element.** On a confirming PEP with lifetime bound
+    `L ≥ 0`, suppose the signer `iss` of element `eid` revoked it at `d`: no
+    confirmation in the trace (the capabilities read as confirmations included)
+    signed by `iss` for `eid` starts at or after `d`. Then every allowed attempt
+    whose chain (the mandate included) contains `eid` signed by `iss`, with no
+    deadline past `d`, is at a time before `d + L`. -/
+theorem revoked_bound (root : Link) (keys : List Key) (L : Time) (hL : 0 ≤ L)
+    (iss eid : String) (d : Time) (tr : List Attempt) (st : Consumed)
+    (hrev : ∀ x ∈ tr, ∀ k ∈ x.cap.asConfirmation :: x.call.confs,
+      k.signer = iss → k.subject = eid → k.asOf < d) :
+    ∀ x ∈ (Pep.confirming root keys L).allowed st tr, ∀ l ∈ root :: x.call.chain,
+      l.id = eid → l.signer = iss → (∀ dl, l.deadline = some dl → dl ≤ d) → x.t < d + L := by
+  intro x hx l hl hid hiss hdl
+  have hv := ((allowed_valid_fresh _ st tr).1 x hx).1
+  have hin := allowed_sub _ st tr x hx
+  refine confirmed_before hL (valid_confirmed hv l hl) ?_ hdl
+  intro k hk hks hkid
+  exact hrev x hin k hk (hks.trans hiss) (hkid.trans hid)
+
+/-- **H revokes the mandate.** If H (the mandate's signer) revokes it at `d`,
+    issuing no confirmation of it and no capability under it from `d` on, and
+    the mandate's deadline is at most `d`, then nothing is allowed from `d + L`
+    on, whatever a subverted A and B send. -/
+theorem revoked_root_bound (root : Link) (keys : List Key) (L : Time) (hL : 0 ≤ L)
+    (d : Time) (hdl : ∀ dl, root.deadline = some dl → dl ≤ d)
+    (tr : List Attempt) (st : Consumed)
+    (hrev : ∀ x ∈ tr, ∀ k ∈ x.cap.asConfirmation :: x.call.confs,
+      k.signer = root.signer → k.subject = root.id → k.asOf < d) :
+    ∀ x ∈ (Pep.confirming root keys L).allowed st tr, x.t < d + L := fun x hx =>
+  revoked_bound root keys L hL root.signer root.id d tr st hrev x hx root
+    List.mem_cons_self rfl rfl hdl
+
+/-- **A revokes its delegation.** Let A be honest: every chain element in the
+    trace signed by A is one A issued (`issuedA`; no one else can sign as A),
+    A's element `eid` has no deadline past `d`, and A issued no confirmation of
+    `eid` from `d` on. Then every allowed attempt whose chain goes through an
+    element `eid` signed by A is before `d + L`, whatever a subverted B sends. -/
+theorem revoked_link_bound (root : Link) (keys : List Key) (L : Time) (hL : 0 ≤ L)
+    (A eid : String) (d : Time) (issuedA : List Link)
+    (hdl : ∀ l ∈ issuedA, l.id = eid → ∀ dl, l.deadline = some dl → dl ≤ d)
+    (tr : List Attempt) (st : Consumed)
+    (hsig : ∀ x ∈ tr, ∀ l ∈ x.call.chain, l.signer = A → l ∈ issuedA)
+    (hrev : ∀ x ∈ tr, ∀ k ∈ x.cap.asConfirmation :: x.call.confs,
+      k.signer = A → k.subject = eid → k.asOf < d) :
+    ∀ x ∈ (Pep.confirming root keys L).allowed st tr,
+      (∃ l ∈ x.call.chain, l.id = eid ∧ l.signer = A) → x.t < d + L := by
+  intro x hx ⟨l, hl, hid, hA⟩
+  exact revoked_bound root keys L hL A eid d tr st hrev x hx l (List.mem_cons_of_mem _ hl)
+    hid hA (hdl l (hsig x (allowed_sub _ st tr x hx) l hl hA) hid)
 
 /-! ## After the fact: the capability as AMEP's approval
 

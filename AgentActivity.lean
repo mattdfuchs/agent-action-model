@@ -10,3 +10,6 @@ import AgentActivity.RevocationVectors
 import AgentActivity.RevocationUseCase
 import AgentActivity.Capability
 import AgentActivity.CapabilityUseCase
+import AgentActivity.Verifier
+import AgentActivity.Issuance
+import AgentActivity.IssuanceUseCase

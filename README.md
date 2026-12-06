@@ -38,25 +38,25 @@ The use case's five questions, and where each is answered here:
 
 | Question | Here |
 |---|---|
-| 1. Whose authority is B exercising? | The chain m-1 → d-1, which names B as its `delegate` (`aria-amep.md` §5). Who may sign a delegation, and the actor's own signature, are proposed as X15 and X16; they are written out, not modelled in the Lean. |
+| 1. Whose authority is B exercising? | The chain m-1 → d-1, which names B as its `delegate` (`aria-amep.md` §5). Who may sign a delegation (X15) is modelled for the capability chain (`Capability.lean`: each element signed by the previous element's delegate or by the root principal), and H's issuing traces every allowed transfer back through that chain (`Issuance.lean`, `traced_authority`). The actor's own signature (X16) is written out. |
 | 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): each grant within one of the parent's (actions and resources, AMEP 0.3 §5.3), flows, views, ceiling, expiry, depth. H's exclusion of executives is treated as an instruction in the prompt, not authority: whether it was passed on is what an intent on the chain (X18) and AMEP's `purpose` would make checkable, and whether B applied it is for the record to show (B reads the levels). Denies that are authority, as paths to a condition, are proposed as X10 (not modelled). |
-| 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller). Who may sign is X15 (written out only). |
+| 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller; a one-time capability does not count against it). Who may sign is X15 (above). |
 | 4. Did the effective scope grow along the chain? | `Narrows`, checked when the configuration is written: a widening delegation does not compile (`UseCase.lean`). `Doable.lean` adds the converse: a delegation can narrow correctly and still permit nothing, or permit the acts while leaving the delegate unable to read the facts they rely on. |
-| 5. Had anything upstream been revoked when B acted? | Grants: `Revocation.lean`, after AMEP §5.12, checked against AMEP's I6 vectors (`RevocationVectors.lean`) and in the scenario (`RevocationUseCase.lean`). Facts are still trusted until they expire; their revocation is not modelled. |
+| 5. Had anything upstream been revoked when B acted? | Grants: `Revocation.lean`, after AMEP §5.12, checked against AMEP's I6 vectors (`RevocationVectors.lean`) and in the scenario (`RevocationUseCase.lean`). At decision time: confirmations with lifetimes from each element's signer, and the bound that nothing is allowed from `d + maxLife` on once an issuer revokes at `d` (`Capability.lean`, `Verifier.lean`, `Issuance.lean`). Facts are still trusted until they expire; their revocation is not modelled. |
 
 The use case's open questions:
 
 | Open question | Here |
 |---|---|
 | 1. Binding a delegation to the delegate's DID | d-1 names its `delegate` (required by X15), and the invocation carries the actor's own signature (X16). The ARIA sub-agent credential points at d-1's claims (`aria-amep.md` §4.2). |
-| 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`). Revocation status must be as of each action, the effects included (AMEP rule 3): a status fetched at the call is stale for the booking that follows it (`RevocationUseCase.lean`). |
+| 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`). Revocation status must be as of each action, the effects included (AMEP rule 3): a status fetched at the call is stale for the booking that follows it (`RevocationUseCase.lean`). At decision time, a confirmation whose lifetime the issuer promises covers the action instead (`Capability.lean`). |
 | 4. Scope granularity below ARIA's three segments | Resources are full paths (X2) covering one interview, and reaching other people's records only through declared views (X9). |
 
-The AMEP side is written against `spec/amep-v0.2.md` at stafordtituss/amep
-@031945b. AMEP has since released 0.3.5, with v0.3 material (`grants`,
-`audiences`, `limits`, purpose at the effect, CallStatement, key operators).
-Neither the model nor the extensions (X1–X19) has been rechecked against it
-yet.
+The AMEP side was first written against `spec/amep-v0.2.md` at
+stafordtituss/amep @031945b. The objects the model uses (grants, caveats beside
+them, call statements, revocation and status, approvals) are now checked against
+AMEP 0.3.5 (@9c4f4a3, suite v0.3.12); the rest is not yet. `aria-amep.md` gives
+the state of each extension (X1–X19).
 
 ## Two layers
 
@@ -132,22 +132,102 @@ checked separately: there must be a run, in the world, whose every act passes
     the caveat, so no delegation drops it or changes H). The `Capability` is a
     single-use delegation from the root: one action, one resource, a pin on the
     body (exact, or capped: payee and unit, amount at most a maximum), a short
-    `nbf`-`exp` window, depth 0, a nonce. The resource's PEP (`Pep.step`)
-    allows a call only if the chain narrows from the mandate, the signer has
-    standing (is the party the caveat names, not merely an `approver` key),
-    the body meets the pin, the call is inside the window, the chain is live,
-    and the nonce is unused; allowing consumes it. `allowed_inject`: whatever
-    calls, delegations and capabilities subverted agents send, every allowed
-    transfer presented its own capability issued by H, whose pin the body
-    meets. `valid_used_once` is the converse. A closing note maps the
-    capability to AMEP 0.3.5's ApprovalBinding (§5.10).
+    `nbf`-`exp` window, depth 0, a nonce; it does not count against the depth
+    of the grant it hangs from (it travels with that grant). The PEP here
+    (`Pep.step`) is the check-at-both alternative, not the adopted bank (that
+    is `Verifier.lean`): it holds the mandate and allows a call only if the
+    chain is linked from the mandate (each element narrowing the one before
+    and signed by its delegate or the principal, X15),
+    the signer has standing (is the party the caveat names, not merely an
+    `approver` key), the body meets the pin, the call is inside the window,
+    the chain is unrevoked, and the nonce is unused; allowing consumes it.
+    `allowed_inject`: whatever calls, delegations and capabilities subverted
+    agents send, every allowed transfer presented its own capability issued by
+    H, whose pin the body meets. `valid_used_once` is the converse. Both hold
+    for any `unrevoked` check. `Pep.confirming` makes that check from
+    confirmations: an element's signer states it is unrevoked from `asOf` until
+    `till` (exclusive), for one use, with a lifetime within the PEP's bound; a
+    chain element may carry a deadline before which it needs none; a
+    capability is its signer's confirmation of its parent.
+    `revoked_root_bound` and `revoked_link_bound`: once H revokes m-1 (or an
+    honest A revokes d-1) at `d`, nothing relying on it is allowed from
+    `d + maxLife` on, whatever the subverted agents send. Safety only; clocks
+    are shared. A closing note maps the capability to AMEP 0.3.5's
+    ApprovalBinding (§5.10).
   - `CapabilityUseCase.lean`: H, A, B and the bank. d-1 dropping the caveat, or
     naming A, fails `Narrows`; the honest payment is allowed; a replay, a
     changed payee, amount or unit, a capability signed by A (whose key is an
     `approver` key) or by B, an expired or not-yet-valid one, one presented by
     A, and one on a revoked chain are refused; a capped capability allows a
-    smaller debit once; and on an adversarial trace only the honest calls get
-    through.
+    smaller debit once; on an adversarial trace only the honest calls get
+    through. With the capability under d-1 (depth 0): H's confirmation of m-1 and A's of
+    d-1 allow; an expired one, one from the wrong party, one over the lifetime
+    bound, or one bound to another use is refused; a deadline on d-1 waives its
+    confirmation before it; a d-1 B signed itself is not linked. After H
+    revokes m-1 at 1100, a capability issued just before is allowed up to its
+    end and nothing from 1700 on (the exposure window); likewise for d-1.
+  - `Verifier.lean`: the protocol. The bank is a token verifier, not a
+    policy point: a `Verifier` holds only its account mapping (each account
+    with its owner's key: H for H's account), `maxLife`, and the used nonces
+    with their capability's `exp`. It checks the capability is signed by the
+    owner of the account it is used on (`owner_signed`), the body meets the
+    pin, `nbf ≤ t < exp` and `exp − nbf ≤ maxLife`, the caller is the
+    capability's delegate (holder binding: without it the capability is a
+    bearer token a relay could spend), the act is the capability's, and the
+    nonce is unused. No mandate, caveat, chain, depth or revocation at the bank.
+    Each step prunes entries whose `exp ≤ t`. The theorems hold for any issuing
+    policy (premise: capabilities signed by H are ones H issued, an arbitrary
+    `issued`): `only_issued` (nothing allowed without H's capability for that
+    act and body), `allowed_once` (no capability allowed twice over a trace
+    whose times don't go backwards, with pruning; `used_once` the converse at a
+    step), `holder_bound` and `relay_refused` (only the delegate can exercise
+    it), `revoked_bound` (if H issues nothing dated from `d` on, every allowed
+    call is before `d + maxLife`), `step_live` and `used_bounded` (the state
+    holds only live entries, of capabilities allowed in the last `maxLife`).
+  - `Issuance.lean`: H's policy, one example. H's decision is a function,
+    `issue : Issuer → IssuerState → Request → Option Capability`. A `Request`
+    carries the requester, the exact act and pin, the chain below m-1 down to
+    the requester, the confirmations of its elements, and a nonce they are
+    bound to. H issues only if m-1 is unrevoked, the chain is linked from m-1
+    (X15), the leaf's delegate is the requester, the leaf permits the act (a
+    grant covers it, H has standing under its caveats, the window ends within
+    its expiry; no depth condition), and each element is dependable or
+    confirmed by its signer. The capability always hangs from m-1, goes to the
+    requester, lasts at most `maxLife`, and records the chain checked
+    (`Capability.checked`) for the auditor. The bank sees no chain: A's
+    delegation never reaches a third organization, and only H enforces the
+    leaf. A is an untrusted relay (`Relay`, `round`): it may drop, alter or
+    substitute requests and answers, but not sign as H; B checks the answer
+    matches its ask (`Request.Matches`) and calls with its own body. The
+    theorems, over the verifier: `traced_authority` (every allowed transfer
+    was issued by H for a request whose chain is linked from m-1 to the caller,
+    whose leaf permits the act and whose pin the body meets),
+    `honest_gets_asked` (whatever the relay does, honest B's transfer carries
+    B's body under a capability H issued for B's act and pin),
+    `issue_none_of_revoked` and `revoked_at_issuance` (once H revokes m-1 at
+    `d`, `issue` returns nothing from `d` on, so nothing is allowed from
+    `d + maxLife` on, whether or not A revokes d-1 and whatever A does as
+    relay), `relay_cannot_escalate` (every allowed transfer is exactly what an
+    honest relay would have produced from a request H grants). Authenticating
+    the requester and recording request nonces are recommendations for H, not
+    protocol. Delegated issuing (C) would be another policy with its own
+    theorems; not built.
+  - `IssuanceUseCase.lean`: the bank scenario through issuance, with a bank
+    configured only with H's key. The honest B → A → H → A → B run is allowed
+    once. H revokes m-1 at 1100 while d-1 is unrevoked: requests from 1100 get
+    nothing; a capability from 1099 works to 1699 and not after. The relay
+    altering the payee gets a capability B refuses and the bank denies under
+    B's body; dropping yields nothing; a substituted answer is refused by B or
+    the bank. The relay asking for itself outside m-1, an outsider naming
+    itself, d-1s signed by B or an outsider or naming A as delegate, a
+    confirmation from B, an act outside the leaf's grants (which the bank,
+    checking no grant, would have allowed), and a d-1 past its deadline
+    without A's confirmation are refused by H; with the confirmation, H
+    issues. The relay copying B's capability and calling with it first is
+    refused (holder binding), and B's call still goes through. A used nonce is
+    dropped at its capability's `exp`, and a replay after that is refused by
+    the window. The protocol's and H's theorems are applied to an adversarial
+    trace.
 - `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
   extensions (X1–X19), and the ARIA side.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.
