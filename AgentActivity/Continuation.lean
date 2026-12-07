@@ -17,11 +17,12 @@ runtime elements meet.
 target as a machine, any implementation:
 1. *attempts keyed by nonce for the capability's lifetime*: the target takes
    up a call (consumes and executes, answering `fresh`) only inside the
-   capability's window and only if no earlier take-up of the same nonce is
-   still live (its `exp` after the call's time);
+   capability's window, only if no earlier take-up of the same nonce is
+   still live (its `exp` after the call's time), and only if the nonce has
+   not been fenced (below);
 2. *a retry is answered with the original outcome*: an answer `replay st` is
    a statement the target warrants about an earlier take-up of that nonce, true
-   of its effect;
+   of its effect; or it is `notExecuted` for a fenced nonce;
 3. *not just refused*: a call of a nonce taken up and still live, inside its
    window, is answered with a replay;
 4. *consume and execute atomic, or unknown admitted*: a take-up reports the
@@ -35,6 +36,29 @@ implementation (it keeps its records beyond the lifetime, which the contract
 allows); `target_meets` shows it meets the contract. Pruning at `exp`, as the
 bank does, would need the bank's premise that the clock does not run
 backwards.
+
+**The fencing close.** A capability that is never used leaves nothing to read
+back: the target has no record of its nonce, and a read-back is refused. So
+the party holding the task open asks the target to *close* the nonce
+(`TEv.close n`): if the target has a record for `n`, it replays the record's
+statement (a close after a take-up returns the real outcome); if not, it
+records a tombstone and answers `notExecuted`, and from then on the nonce is
+*fenced*: no call under it is ever taken up (a later call is answered with
+the tombstone's `notExecuted`). In the contract (`Fenced`): a close of `n`
+answered `notExecuted` at which there had been no take-up of `n`. What the
+contract gives for any target: `fence_holds` (a fenced nonce is never taken
+up later) and `notExecuted_no_effect` (a `notExecuted` the target states
+about `n`, by any route, means no take-up of `n` with the effect, before or
+after, provided all calls under `n` carry one window).
+
+*The target's retention obligation*: its records and tombstones are kept at
+least as long as a call under the nonce could still be taken up (until the
+capability's `exp`, on a clock that does not run backwards); the model keeps
+them forever. A target that dropped a tombstone early could take up the
+fenced nonce, and its `notExecuted` would be false.
+
+The close is a target event; this file's `world`, whose gate is abstract,
+does not issue it. The world with H as the gate (`TaskIssuance.lean`) does.
 
 **The outcome as a fact (X17).** The target's answer becomes a fact in the
 store (`answerFact`): a statement `⟨nonce, outcome⟩` issued by the performer,
@@ -110,17 +134,20 @@ abbrev OFact := Fact (String × Stmt) Stmt
     and window end `exp`, at `t`; `effect` (whether executing it has the effect)
     and `known` (whether the target learns that) are the environment's.
     `readBack`: a query through the handle. `reconcile`: the target learns the
-    fate of an execution it reported unknown. -/
+    fate of an execution it reported unknown. `close`: the fencing close of
+    the nonce. -/
 inductive TEv
   | call (n : Nonce) (exp t : Time) (effect known : Bool)
   | readBack (n : Nonce)
   | reconcile (n : Nonce)
+  | close (n : Nonce)
 deriving Repr, DecidableEq
 
 def TEv.nonce : TEv → Nonce
   | .call n .. => n
   | .readBack n => n
   | .reconcile n => n
+  | .close n => n
 
 /-- The target's answers. `fresh effect st`: the call was taken up (consumed
     and executed); `effect` is whether the effect happened, `st` what the target
@@ -147,16 +174,28 @@ def Truthful (effect : Bool) : Outcome → Prop
 def IsTakeUp (x : TEv × TOut) (n : Nonce) (exp : Time) (eff : Bool) : Prop :=
   ∃ t e k st, x = (.call n exp t e k, .fresh eff st)
 
+/-- No take-up of `n` in `h`. -/
+def NoTakeUp (h : List (TEv × TOut)) (n : Nonce) : Prop :=
+  ∀ x ∈ h, ∀ exp eff, ¬ IsTakeUp x n exp eff
+
+/-- `n` is fenced in `h`: a close of `n` answered `notExecuted` at which there
+    had been no take-up of `n`. -/
+def Fenced (h : List (TEv × TOut)) (n : Nonce) : Prop :=
+  ∃ h₁ h₂, h = h₁ ++ (.close n, .replay .notExecuted) :: h₂ ∧ NoTakeUp h₁ n
+
 /-- **The target's attempt contract.** -/
 def AttemptContract : Contract TEv TOut where
   ok h e o :=
     -- 1, 4: a take-up only in the window, with no live earlier take-up of the
-    -- nonce, and reporting the effect truthfully
+    -- nonce, the nonce not fenced, and reporting the effect truthfully
     (∀ eff st, o = .fresh eff st →
       ∃ n exp t k, e = .call n exp t eff k ∧ t < exp ∧ Truthful eff st ∧
-        ∀ x ∈ h, ∀ exp' eff', IsTakeUp x n exp' eff' → exp' ≤ t) ∧
-    -- 2: a replay is the warranted, true statement about an earlier take-up
-    (∀ st, o = .replay st → ∃ x ∈ h, ∃ exp eff, IsTakeUp x e.nonce exp eff ∧ Truthful eff st) ∧
+        (∀ x ∈ h, ∀ exp' eff', IsTakeUp x n exp' eff' → exp' ≤ t) ∧ ¬ Fenced h n) ∧
+    -- 2: a replay is the warranted, true statement about an earlier take-up;
+    -- or `notExecuted` for a fenced nonce, or the close that fences it
+    (∀ st, o = .replay st →
+      (∃ x ∈ h, ∃ exp eff, IsTakeUp x e.nonce exp eff ∧ Truthful eff st) ∨
+      (st = .notExecuted ∧ (Fenced h e.nonce ∨ ∃ n, e = .close n ∧ NoTakeUp h n))) ∧
     -- 3: a retry inside the window of a live take-up is answered, not refused
     (∀ n exp t eff k, e = .call n exp t eff k → t < exp →
       (∃ x ∈ h, ∃ exp' eff', IsTakeUp x n exp' eff' ∧ t < exp') → ∃ st, o = .replay st)
@@ -183,7 +222,9 @@ def lookup (r : List Rec) (n : Nonce) : Option Rec := r.find? (fun x => decide (
 
 /-- A target keeping one record per nonce: take up a call in its window if the
     nonce has no record, else replay the record; read-back replays; reconcile
-    restates from the effect. Consuming the nonce and executing are one step. -/
+    restates from the effect; close replays the record, or, with none, records
+    a tombstone (no effect, stated `notExecuted`; its `exp` is unused) and
+    answers `notExecuted`. Consuming the nonce and executing are one step. -/
 def target : Machine (List Rec) TEv TOut where
   init := []
   decide := fun r e => match e with
@@ -199,6 +240,9 @@ def target : Machine (List Rec) TEv TOut where
     | .reconcile n => match lookup r n with
       | some x => .replay (ofEffect true x.effect)
       | none => .refused
+    | .close n => match lookup r n with
+      | some x => .replay x.stated
+      | none => .replay .notExecuted
   update := fun r e => match e with
     | .call n exp t eff k =>
       if t < exp then
@@ -208,6 +252,9 @@ def target : Machine (List Rec) TEv TOut where
       else r
     | .readBack _ => r
     | .reconcile n => r.map (fun x => if x.nonce = n then { x with stated := ofEffect true x.effect } else x)
+    | .close n => match lookup r n with
+      | some _ => r
+      | none => r ++ [⟨n, 0, false, .notExecuted⟩]
 
 theorem lookup_some {r : List Rec} {n : Nonce} {x : Rec} (h : lookup r n = some x) :
     x ∈ r ∧ x.nonce = n :=
@@ -218,8 +265,9 @@ theorem lookup_none {r : List Rec} {n : Nonce} (h : lookup r n = none) : ∀ x �
   have := List.find?_eq_none.mp h x hx
   simp [hn] at this
 
-/-- The implementation's invariant: every record is true and comes from a
-    take-up; every take-up has a record. -/
+/-- The implementation's invariant before fencing: every record is true and
+    comes from a take-up; every take-up has a record. (With tombstones,
+    `target_meets` uses `TargetInvF`.) -/
 def TargetInv (r : List Rec) (h : List (TEv × TOut)) : Prop :=
   (∀ x ∈ r, Truthful x.effect x.stated ∧ ∃ y ∈ h, IsTakeUp y x.nonce x.exp x.effect) ∧
   (∀ y ∈ h, ∀ n exp eff, IsTakeUp y n exp eff → ∃ x ∈ r, x.nonce = n)
@@ -239,49 +287,145 @@ theorem targetInv_snoc_other {r : List Rec} {h : List (TEv × TOut)} {e : TEv} {
     · rw [List.mem_singleton.mp hy] at ht
       exact absurd ht (not_takeUp_of_not_fresh ho n exp eff)
 
+/-- The implementation's invariant: every record is true, and comes from a
+    take-up or is a tombstone (no effect, `notExecuted`) for a fenced nonce;
+    every take-up has a record; every close has a record. -/
+def TargetInvF (r : List Rec) (h : List (TEv × TOut)) : Prop :=
+  (∀ x ∈ r, Truthful x.effect x.stated ∧
+    ((∃ y ∈ h, IsTakeUp y x.nonce x.exp x.effect) ∨
+      (x.stated = .notExecuted ∧ x.effect = false ∧ Fenced h x.nonce))) ∧
+  (∀ y ∈ h, ∀ n exp eff, IsTakeUp y n exp eff → ∃ x ∈ r, x.nonce = n) ∧
+  (∀ n o, (TEv.close n, o) ∈ h → ∃ x ∈ r, x.nonce = n)
+
+theorem fenced_snoc {h : List (TEv × TOut)} {n : Nonce} (y : TEv × TOut) (hf : Fenced h n) :
+    Fenced (h ++ [y]) n := by
+  obtain ⟨h₁, h₂, rfl, hno⟩ := hf
+  exact ⟨h₁, h₂ ++ [y], by simp, hno⟩
+
+theorem targetInvF_snoc_other {r : List Rec} {h : List (TEv × TOut)} {e : TEv} {o : TOut}
+    (hI : TargetInvF r h) (ho : ∀ eff st, o ≠ .fresh eff st)
+    (hc : ∀ n, e = .close n → ∃ x ∈ r, x.nonce = n) : TargetInvF r (h ++ [(e, o)]) := by
+  refine ⟨fun x hx => ?_, fun y hy n exp eff ht => ?_, fun n o' hm => ?_⟩
+  · obtain ⟨htr, hj⟩ := hI.1 x hx
+    refine ⟨htr, ?_⟩
+    rcases hj with ⟨y, hy, ht⟩ | ⟨h1, h2, hf⟩
+    · exact Or.inl ⟨y, List.mem_append_left _ hy, ht⟩
+    · exact Or.inr ⟨h1, h2, fenced_snoc _ hf⟩
+  · rcases List.mem_append.mp hy with hy | hy
+    · exact hI.2.1 y hy n exp eff ht
+    · rw [List.mem_singleton.mp hy] at ht
+      exact absurd ht (not_takeUp_of_not_fresh ho n exp eff)
+  · rcases List.mem_append.mp hm with hm | hm
+    · exact hI.2.2 n o' hm
+    · exact hc n (Prod.mk.inj (List.mem_singleton.mp hm)).1.symm
+
+/-- A record's replay is acceptable: a true statement about an earlier
+    take-up, or `notExecuted` for a fenced nonce. -/
+theorem replay_ok_of_rec {r : List Rec} {h : List (TEv × TOut)} {x : Rec} {n : Nonce}
+    (hI : TargetInvF r h) (hx : x ∈ r) (hn : x.nonce = n) :
+    (∃ y ∈ h, ∃ exp eff, IsTakeUp y n exp eff ∧ Truthful eff x.stated) ∨
+      (x.stated = .notExecuted ∧ Fenced h n) := by
+  obtain ⟨htr, hj⟩ := hI.1 x hx
+  rcases hj with ⟨y, hy, ht⟩ | ⟨hs, -, hf⟩
+  · exact Or.inl ⟨y, hy, x.exp, x.effect, hn ▸ ht, htr⟩
+  · exact Or.inr ⟨hs, hn ▸ hf⟩
+
+theorem noTakeUp_of_lookup_none {r : List Rec} {h : List (TEv × TOut)} {n : Nonce}
+    (hI : TargetInvF r h) (hl : lookup r n = none) : NoTakeUp h n := by
+  intro y hy exp eff ht
+  obtain ⟨x, hx, hn⟩ := hI.2.1 y hy n exp eff ht
+  exact lookup_none hl x hx hn
+
+theorem not_fenced_of_lookup_none {r : List Rec} {h : List (TEv × TOut)} {n : Nonce}
+    (hI : TargetInvF r h) (hl : lookup r n = none) : ¬ Fenced h n := by
+  rintro ⟨h₁, h₂, rfl, -⟩
+  obtain ⟨x, hx, hn⟩ := hI.2.2 n (.replay .notExecuted) (by simp)
+  exact lookup_none hl x hx hn
+
 /-- **The implementation meets the attempt contract.** -/
 theorem target_meets : target.Meets AttemptContract := by
-  apply target.meets_of_inv AttemptContract TargetInv
-  · exact ⟨by simp [target], by simp⟩
+  apply target.meets_of_inv AttemptContract TargetInvF
+  · exact ⟨by simp [target], by simp, by simp⟩
   · intro r h e hI
     cases e with
     | call n exp t eff k =>
       simp only [target]
       split
       · split
-        · exact targetInv_snoc_other hI (by simp)
+        · exact targetInvF_snoc_other hI (by simp) (by simp)
         · rename_i hl
-          refine ⟨fun x hx => ?_, fun y hy n' exp' eff' ht => ?_⟩
+          refine ⟨fun x hx => ?_, fun y hy n' exp' eff' ht => ?_, fun n' o' hm => ?_⟩
           · rcases List.mem_append.mp hx with hx | hx
-            · obtain ⟨htr, y, hy, ht⟩ := hI.1 x hx
-              exact ⟨htr, y, List.mem_append_left _ hy, ht⟩
+            · obtain ⟨htr, hj⟩ := hI.1 x hx
+              refine ⟨htr, ?_⟩
+              rcases hj with ⟨y, hy, ht⟩ | ⟨h1, h2, hf⟩
+              · exact Or.inl ⟨y, List.mem_append_left _ hy, ht⟩
+              · exact Or.inr ⟨h1, h2, fenced_snoc _ hf⟩
             · rw [List.mem_singleton.mp hx]
-              exact ⟨truthful_ofEffect k eff, _, List.mem_append_right _ (List.mem_singleton_self _),
-                t, eff, k, _, rfl⟩
+              exact ⟨truthful_ofEffect k eff, Or.inl ⟨_, List.mem_append_right _ (List.mem_singleton_self _),
+                t, eff, k, _, rfl⟩⟩
           · rcases List.mem_append.mp hy with hy | hy
-            · obtain ⟨x, hx, hn⟩ := hI.2 y hy n' exp' eff' ht
+            · obtain ⟨x, hx, hn⟩ := hI.2.1 y hy n' exp' eff' ht
               exact ⟨x, List.mem_append_left _ hx, hn⟩
             · rw [List.mem_singleton.mp hy] at ht
               obtain ⟨_, _, _, _, hh⟩ := ht
               obtain ⟨hn, -⟩ := TEv.call.inj (Prod.mk.inj hh).1
               exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hn⟩
-      · exact targetInv_snoc_other hI (by simp)
+          · rcases List.mem_append.mp hm with hm | hm
+            · obtain ⟨x, hx, hn⟩ := hI.2.2 n' o' hm
+              exact ⟨x, List.mem_append_left _ hx, hn⟩
+            · cases (Prod.mk.inj (List.mem_singleton.mp hm)).1
+      · exact targetInvF_snoc_other hI (by simp) (by simp)
     | readBack n =>
       simp only [target]
-      split <;> exact targetInv_snoc_other hI (by simp)
+      split <;> exact targetInvF_snoc_other hI (by simp) (by simp)
     | reconcile n =>
       simp only [target]
-      have hI' : TargetInv r (h ++ [(.reconcile n, target.decide r (.reconcile n))]) :=
-        targetInv_snoc_other hI (by simp only [target]; split <;> simp)
-      refine ⟨fun x hx => ?_, fun y hy n' exp' eff' ht => ?_⟩
+      have hI' : TargetInvF r (h ++ [(.reconcile n, target.decide r (.reconcile n))]) :=
+        targetInvF_snoc_other hI (by simp only [target]; split <;> simp) (by simp)
+      refine ⟨fun x hx => ?_, fun y hy n' exp' eff' ht => ?_, fun n' o' hm => ?_⟩
       · obtain ⟨x0, hx0, rfl⟩ := List.mem_map.mp hx
-        obtain ⟨htr, y, hy, ht⟩ := hI'.1 x0 hx0
+        obtain ⟨htr, hj⟩ := hI'.1 x0 hx0
         split
-        · exact ⟨truthful_ofEffect true x0.effect, y, hy, ht⟩
-        · exact ⟨htr, y, hy, ht⟩
-      · obtain ⟨x0, hx0, hn⟩ := hI'.2 y hy n' exp' eff' ht
+        · refine ⟨truthful_ofEffect true x0.effect, ?_⟩
+          rcases hj with hj | ⟨-, he, hf⟩
+          · exact Or.inl hj
+          · exact Or.inr ⟨by simp [he, ofEffect], he, hf⟩
+        · exact ⟨htr, hj⟩
+      · obtain ⟨x0, hx0, hn⟩ := hI'.2.1 y hy n' exp' eff' ht
         refine ⟨_, List.mem_map_of_mem hx0, ?_⟩
         split <;> exact hn
+      · obtain ⟨x0, hx0, hn⟩ := hI'.2.2 n' o' hm
+        refine ⟨_, List.mem_map_of_mem hx0, ?_⟩
+        split <;> exact hn
+    | close n =>
+      simp only [target]
+      split
+      · rename_i x hl
+        exact targetInvF_snoc_other hI (by simp)
+          (fun n' he => by cases he; exact ⟨x, (lookup_some hl).1, (lookup_some hl).2⟩)
+      · rename_i hl
+        have hno := noTakeUp_of_lookup_none hI hl
+        refine ⟨fun x hx => ?_, fun y hy n' exp' eff' ht => ?_, fun n' o' hm => ?_⟩
+        · rcases List.mem_append.mp hx with hx | hx
+          · obtain ⟨htr, hj⟩ := hI.1 x hx
+            refine ⟨htr, ?_⟩
+            rcases hj with ⟨y, hy, ht⟩ | ⟨h1, h2, hf⟩
+            · exact Or.inl ⟨y, List.mem_append_left _ hy, ht⟩
+            · exact Or.inr ⟨h1, h2, fenced_snoc _ hf⟩
+          · rw [List.mem_singleton.mp hx]
+            exact ⟨by simp [Truthful], Or.inr ⟨rfl, rfl, h, [], rfl, hno⟩⟩
+        · rcases List.mem_append.mp hy with hy | hy
+          · obtain ⟨x, hx, hn⟩ := hI.2.1 y hy n' exp' eff' ht
+            exact ⟨x, List.mem_append_left _ hx, hn⟩
+          · rw [List.mem_singleton.mp hy] at ht
+            obtain ⟨_, _, _, _, hh⟩ := ht
+            cases (Prod.mk.inj hh).1
+        · rcases List.mem_append.mp hm with hm | hm
+          · obtain ⟨x, hx, hn⟩ := hI.2.2 n' o' hm
+            exact ⟨x, List.mem_append_left _ hx, hn⟩
+          · cases (Prod.mk.inj (List.mem_singleton.mp hm)).1
+            exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), rfl⟩
   · intro r h e hI
     cases e with
     | call n exp t eff k =>
@@ -291,20 +435,22 @@ theorem target_meets : target.Meets AttemptContract := by
         split
         · rename_i x hl
           obtain ⟨hx, hn⟩ := lookup_some hl
-          obtain ⟨htr, y, hy, ht⟩ := hI.1 x hx
           refine ⟨(fun _ _ h => by cases h), fun st hst => ?_, fun _ _ _ _ _ _ _ _ => ⟨_, rfl⟩⟩
           cases hst
-          exact ⟨y, hy, x.exp, x.effect, by rw [← hn]; exact ht, htr⟩
+          rcases replay_ok_of_rec hI hx hn with h1 | ⟨hs, hf⟩
+          · exact Or.inl h1
+          · exact Or.inr ⟨hs, Or.inl hf⟩
         · rename_i hl
           have hnone := lookup_none hl
           refine ⟨fun eff' st h => ?_, (fun _ h => by cases h), ?_⟩
           · cases h
-            refine ⟨n, exp, t, k, rfl, hlt, truthful_ofEffect k eff, fun y hy exp' eff' ht => ?_⟩
-            obtain ⟨x, hx, hn⟩ := hI.2 y hy n exp' eff' ht
+            refine ⟨n, exp, t, k, rfl, hlt, truthful_ofEffect k eff, fun y hy exp' eff' ht => ?_,
+              not_fenced_of_lookup_none hI hl⟩
+            obtain ⟨x, hx, hn⟩ := hI.2.1 y hy n exp' eff' ht
             exact absurd hn (hnone x hx)
           · rintro n' exp' t' eff' k' he _ ⟨y, hy, exp'', eff'', ht, _⟩
             cases he
-            obtain ⟨x, hx, hn⟩ := hI.2 y hy n exp'' eff'' ht
+            obtain ⟨x, hx, hn⟩ := hI.2.1 y hy n exp'' eff'' ht
             exact absurd hn (hnone x hx)
       · rename_i hlt
         refine ⟨(fun _ _ h => by cases h), (fun _ h => by cases h), ?_⟩
@@ -316,21 +462,38 @@ theorem target_meets : target.Meets AttemptContract := by
       split
       · rename_i x hl
         obtain ⟨hx, hn⟩ := lookup_some hl
-        obtain ⟨htr, y, hy, ht⟩ := hI.1 x hx
         refine ⟨(fun _ _ h => by cases h), fun st hst => ?_, (fun _ _ _ _ _ h => by cases h)⟩
         cases hst
-        exact ⟨y, hy, x.exp, x.effect, by rw [← hn]; exact ht, htr⟩
+        rcases replay_ok_of_rec hI hx hn with h1 | ⟨hs, hf⟩
+        · exact Or.inl h1
+        · exact Or.inr ⟨hs, Or.inl hf⟩
       · exact ⟨(fun _ _ h => by cases h), (fun _ h => by cases h), (fun _ _ _ _ _ h => by cases h)⟩
     | reconcile n =>
       simp only [target]
       split
       · rename_i x hl
         obtain ⟨hx, hn⟩ := lookup_some hl
-        obtain ⟨-, y, hy, ht⟩ := hI.1 x hx
+        obtain ⟨-, hj⟩ := hI.1 x hx
         refine ⟨(fun _ _ h => by cases h), fun st hst => ?_, (fun _ _ _ _ _ h => by cases h)⟩
         cases hst
-        exact ⟨y, hy, x.exp, x.effect, by rw [← hn]; exact ht, truthful_ofEffect true x.effect⟩
+        rcases hj with ⟨y, hy, ht⟩ | ⟨-, he, hf⟩
+        · exact Or.inl ⟨y, hy, x.exp, x.effect, by rw [← hn]; exact ht, truthful_ofEffect true x.effect⟩
+        · exact Or.inr ⟨by simp [he, ofEffect], Or.inl (hn ▸ hf)⟩
       · exact ⟨(fun _ _ h => by cases h), (fun _ h => by cases h), (fun _ _ _ _ _ h => by cases h)⟩
+    | close n =>
+      simp only [target]
+      split
+      · rename_i x hl
+        obtain ⟨hx, hn⟩ := lookup_some hl
+        refine ⟨(fun _ _ h => by cases h), fun st hst => ?_, (fun _ _ _ _ _ h => by cases h)⟩
+        cases hst
+        rcases replay_ok_of_rec hI hx hn with h1 | ⟨hs, hf⟩
+        · exact Or.inl h1
+        · exact Or.inr ⟨hs, Or.inl hf⟩
+      · rename_i hl
+        refine ⟨(fun _ _ h => by cases h), fun st hst => ?_, (fun _ _ _ _ _ h => by cases h)⟩
+        cases hst
+        exact Or.inr ⟨rfl, Or.inr ⟨n, rfl, noTakeUp_of_lookup_none hI hl⟩⟩
 
 /-! ### (d) What the contract gives, for any target -/
 
@@ -345,10 +508,120 @@ theorem take_up_once {ST : Type} (T : Machine ST TEv TOut) (hT : T.Meets Attempt
   have hok := AttemptContract.holds_at (hT tr) (pre := pre ++ x :: mid) (x := y) (post := post)
     (by rw [htr]; simp)
   obtain ⟨t, e, k, st, rfl⟩ := hy
-  obtain ⟨n', exp', t', k', he, hlt, -, hlive⟩ := hok.1 eff' st rfl
+  obtain ⟨n', exp', t', k', he, hlt, -, hlive, -⟩ := hok.1 eff' st rfl
   cases he
   have := hlive x (by simp) exp eff hx
   unfold Time at *; omega
+
+/-- In a behaviour of a target meeting the contract, once a prefix has fenced
+    `n`, no take-up of `n` occurs anywhere in it: none before the close (that is
+    what fenced means), none after (clause 1). -/
+theorem fenced_no_takeUp {ST : Type} (T : Machine ST TEv TOut) (hT : T.Meets AttemptContract)
+    (tr : List TEv) {A B : List (TEv × TOut)} {n : Nonce}
+    (htr : T.trace T.init tr = A ++ B) (hF : Fenced A n) :
+    ∀ y ∈ T.trace T.init tr, ∀ exp eff, ¬ IsTakeUp y n exp eff := by
+  obtain ⟨h₁, h₂, rfl, hno⟩ := hF
+  intro y hy exp eff ht
+  have hy' : y ∈ h₁ ++ (TEv.close n, TOut.replay .notExecuted) :: (h₂ ++ B) := by
+    rw [htr] at hy; simpa using hy
+  rcases List.mem_append.mp hy' with hy | hy
+  · exact hno y hy exp eff ht
+  · rcases List.mem_cons.mp hy with rfl | hy
+    · obtain ⟨_, _, _, _, hh⟩ := ht
+      cases (Prod.mk.inj hh).1
+    · obtain ⟨m, post, hsplit⟩ := List.append_of_mem hy
+      have htr' : T.trace T.init tr =
+          (h₁ ++ (TEv.close n, TOut.replay .notExecuted) :: m) ++ y :: post := by
+        rw [htr]; simp [hsplit]
+      have hok := AttemptContract.holds_at (hT tr) htr'
+      obtain ⟨t, e, k, st, rfl⟩ := ht
+      obtain ⟨n', exp', t', k', he, -, -, -, hnf⟩ := hok.1 eff st rfl
+      cases he
+      exact hnf ⟨h₁, m, rfl, hno⟩
+
+/-- **A fenced nonce is never taken up.** For any target meeting the attempt
+    contract: once a close of `n` is answered `notExecuted` at a point with no
+    earlier take-up of `n`, no later call under `n` is taken up. -/
+theorem fence_holds {ST : Type} (T : Machine ST TEv TOut) (hT : T.Meets AttemptContract)
+    (tr : List TEv) {pre post : List (TEv × TOut)} {n : Nonce}
+    (htr : T.trace T.init tr = pre ++ (.close n, .replay .notExecuted) :: post)
+    (hno : NoTakeUp pre n) : ∀ y ∈ post, ∀ exp eff, ¬ IsTakeUp y n exp eff := by
+  intro y hy
+  exact fenced_no_takeUp T hT tr (A := pre ++ [(.close n, .replay .notExecuted)]) (B := post)
+    (by rw [htr]; simp) ⟨pre, [], rfl, hno⟩ y (by rw [htr]; simp [hy])
+
+/-- Two distinct members of a list occur in one order or the other. -/
+theorem mem_mem_split {α : Type} : ∀ {l : List α} {x y : α}, x ∈ l → y ∈ l → x ≠ y →
+    (∃ a b c, l = a ++ x :: (b ++ y :: c)) ∨ (∃ a b c, l = a ++ y :: (b ++ x :: c))
+  | [], _, _, hx, _, _ => absurd hx List.not_mem_nil
+  | z :: l, x, y, hx, hy, hne => by
+    rcases List.mem_cons.mp hx with hxz | hxl <;> rcases List.mem_cons.mp hy with hyz | hyl
+    · exact absurd (hxz.trans hyz.symm) hne
+    · obtain ⟨b, c, h⟩ := List.append_of_mem hyl
+      exact Or.inl ⟨[], b, c, by rw [hxz, h]; rfl⟩
+    · obtain ⟨b, c, h⟩ := List.append_of_mem hxl
+      exact Or.inr ⟨[], b, c, by rw [hyz, h]; rfl⟩
+    · rcases mem_mem_split hxl hyl hne with ⟨a, b, c, h⟩ | ⟨a, b, c, h⟩
+      · exact Or.inl ⟨z :: a, b, c, by rw [h]; rfl⟩
+      · exact Or.inr ⟨z :: a, b, c, by rw [h]; rfl⟩
+
+/-- **A `notExecuted` is true of the nonce.** For any target meeting the
+    attempt contract, with every call under `n` carrying one window `exp` (one
+    capability per nonce): if the target states `notExecuted` about `n`, by any
+    route (a take-up's answer, a replay, a read-back, a reconciliation, a close),
+    then no take-up of `n` anywhere in its behaviour, before or after, has the
+    effect. This is what the party holding a task relies on to release it. -/
+theorem notExecuted_no_effect {ST : Type} (T : Machine ST TEv TOut) (hT : T.Meets AttemptContract)
+    (tr : List TEv) {n : Nonce} {exp : Time}
+    (hwin : ∀ exp' t eff k, TEv.call n exp' t eff k ∈ tr → exp' = exp)
+    {x y : TEv × TOut} (hx : x ∈ T.trace T.init tr) (hxn : x.1.nonce = n)
+    (hxs : x.2.stated? = some .notExecuted) (hy : y ∈ T.trace T.init tr) (exp' : Time) :
+    ¬ IsTakeUp y n exp' true := by
+  intro hty
+  have hwinT : ∀ z ∈ T.trace T.init tr, ∀ expz eff, IsTakeUp z n expz eff → expz = exp := by
+    intro z hz expz eff ⟨t, e, k, st, hz'⟩
+    apply hwin expz t e k
+    rw [← T.trace_fst T.init tr]
+    exact List.mem_map.mpr ⟨z, hz, by rw [hz']⟩
+  -- a take-up of `n` without the effect contradicts `y`
+  have two : ∀ z ∈ T.trace T.init tr, ∀ expz, IsTakeUp z n expz false → False := by
+    intro z hz expz htz
+    have hne : z ≠ y := by
+      rintro rfl
+      obtain ⟨_, _, _, _, h1⟩ := htz
+      obtain ⟨_, _, _, _, h2⟩ := hty
+      rw [h1] at h2
+      cases (Prod.mk.inj h2).2
+    have hz' := hwinT z hz expz false htz
+    have hy' := hwinT y hy exp' true hty
+    subst hz' hy'
+    rcases mem_mem_split hz hy hne with ⟨a, b, c, h⟩ | ⟨a, b, c, h⟩
+    · exact take_up_once T hT tr h htz hty
+    · exact take_up_once T hT tr h hty htz
+  obtain ⟨pre, post, hsplit⟩ := List.append_of_mem hx
+  have hok := AttemptContract.holds_at (hT tr) hsplit
+  obtain ⟨h1, h2, -⟩ := hok
+  obtain ⟨xe, xo⟩ := x
+  cases xo with
+  | fresh eff st =>
+    simp only [TOut.stated?, Option.some.injEq] at hxs; subst hxs
+    obtain ⟨n0, exp0, t, k, he, -, htru, -⟩ := h1 eff .notExecuted rfl
+    simp only [Truthful] at htru; subst htru; subst he
+    simp only [TEv.nonce] at hxn; subst hxn
+    exact two _ hx exp0 ⟨t, false, k, .notExecuted, rfl⟩
+  | replay st =>
+    simp only [TOut.stated?, Option.some.injEq] at hxs; subst hxs
+    rcases h2 .notExecuted rfl with ⟨z, hz, expz, eff, htz, htru⟩ | ⟨-, hf | ⟨n0, he, hno⟩⟩
+    · simp only [Truthful] at htru; subst htru
+      simp only at hxn; rw [hxn] at htz
+      exact two z (by rw [hsplit]; exact List.mem_append_left _ hz) expz htz
+    · simp only at hxn; rw [hxn] at hf
+      exact fenced_no_takeUp T hT tr hsplit hf y hy exp' true hty
+    · subst he
+      simp only [TEv.nonce] at hxn; subst hxn
+      exact fenced_no_takeUp T hT tr (A := pre ++ [(.close n0, .replay .notExecuted)]) (B := post)
+        (by rw [hsplit]; simp) ⟨pre, [], rfl, hno⟩ y hy exp' true hty
+  | refused => simp [TOut.stated?] at hxs
 
 /-- **A retry is the same attempt, or refused.** For any target meeting the
     contract: a later call under a capability already taken up is not taken up
@@ -367,11 +640,16 @@ theorem retry_same_attempt {ST : Type} (T : Machine ST TEv TOut) (hT : T.Meets A
   refine ⟨?_, fun hlt => h3 n exp t e' k rfl hlt ⟨x, hx, exp, eff, htu, hlt⟩⟩
   cases o with
   | fresh f st =>
-    obtain ⟨n', exp', t', k', he, hlt, -, hlive⟩ := h1 f st rfl
+    obtain ⟨n', exp', t', k', he, hlt, -, hlive, -⟩ := h1 f st rfl
     cases he
     have := hlive x hx exp eff htu
     exact absurd (Int.lt_of_lt_of_le hlt this) (Int.lt_irrefl _)
-  | replay st => exact Or.inl ⟨st, rfl, h2 st rfl⟩
+  | replay st =>
+    rcases h2 st rfl with h | ⟨-, hf | ⟨n', he, -⟩⟩
+    · exact Or.inl ⟨st, rfl, h⟩
+    · exact absurd htu (fenced_no_takeUp T hT tr htr hf x (by rw [htr]; exact List.mem_append_left _ hx)
+        exp eff)
+    · cases he
   | refused => exact Or.inr rfl
 
 /-! ## The world: target, store and gate -/
@@ -906,7 +1184,7 @@ theorem cont_after_execution (hT : T.Meets AttemptContract) (tr : List Ev)
     exact ⟨_, htrT ▸ hx, exp, t, true, k', .completed, rfl⟩
   | replay st =>
     simp only [TOut.stated?, Option.some.injEq] at hst; subst hst
-    obtain ⟨y, hy, exp, eff, hty, htru⟩ := h2 .completed rfl
+    obtain ⟨y, hy, exp, eff, hty, htru⟩ := (h2 .completed rfl).resolve_right (fun h => by cases h.1)
     simp only [Truthful] at htru; subst htru
     simp only at hn
     rw [hn] at hty

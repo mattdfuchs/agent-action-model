@@ -308,10 +308,16 @@ checked separately: there must be a run, in the world, whose every act passes
     capability's window and with no live earlier take-up of the nonce; a retry
     in the window answered with a replay, not refused; a replay a true
     statement about the earlier take-up; a take-up reports its effect
-    truthfully, or `unknown` (consume and execute not atomic). `target` meets
-    it (`target_meets`). `take_up_once` (the effect executes at most once per
-    capability) and `retry_same_attempt` (a retry is a replay of the original
-    outcome, or refused). The world (`world`): target, fact store and gate. The
+    truthfully, or `unknown` (consume and execute not atomic). The fencing
+    close (`TEv.close`): with a record, it replays it; with none, the target
+    keeps a tombstone and answers `notExecuted`, and the nonce is never taken
+    up afterwards (records and tombstones kept while a call under the nonce
+    could still be taken up). `target` meets it (`target_meets`).
+    `take_up_once` (the effect executes at most once per capability),
+    `retry_same_attempt` (a retry is a replay of the original outcome, or
+    refused), `fence_holds` (a fenced nonce is never taken up) and
+    `notExecuted_no_effect` (a `notExecuted` about a nonce means no take-up of
+    it with the effect, before or after). The world (`world`): target, fact store and gate. The
     target's answer becomes the performer's outcome fact (X17; standing: the
     performer only), linear when `completed`. A new attempt for a task is
     allowed only once every earlier one is closed by the performer's
@@ -331,6 +337,65 @@ checked separately: there must be a run, in the world, whose every act passes
     T's `notExecuted` allows a fresh attempt; read-back establishes the
     outcome; T's call statement `s4` is the outcome fact (`failedAfterEffects`
     maps to `unknown`). `cont_after_booking`, `booked_once`, `one_room`.
+  - `TaskIssuance.lean`: the gate is H, at issuance. A task is the pinned
+    content (mandate, action, resource, pin) and an occurrence index below
+    `maxRepeat`, assigned by H. H issues (`issueT`: `issue`'s decision and the
+    task rule) only if every capability it issued for the task is closed by
+    the performer's `notExecuted` in its view (standing: the performer only).
+    H closes an unused capability with a close it signs; the target is reached
+    only by the issuer's close. The world (`hworld`): H and the target.
+    Theorems over arbitrary traces (target meeting its contract, nobody
+    signing as the performer): `h_gate_held`, `index_refused`,
+    `task_effect_once` (one effect per task across all its capabilities),
+    `content_effects_bounded` (at most `maxRepeat` per content),
+    `closed_by_performer`, `relay_cannot_open`, `close_only_by_issuer`,
+    `relay_cannot_fence`, `close_refused`; `issueT_issue` and `world_issued`
+    (`issueT` only narrows `issue`, so `Issuance`'s theorems carry over).
+  - `TaskIssuanceUseCase.lean`: B's booking under H's capabilities. The honest
+    run, then the task refused; a lost response: c2 refused, the retry
+    replayed; an unused capability closed by H, then c2 allowed; a close after
+    a lost take-up replays `completed`; B's forged `notExecuted` refused; the
+    occurrence index bounded, two occurrences with `maxRepeat = 2`; a close
+    signed by B or A refused, c1 still usable.
+  - `Budget.lean`: budgets. A per-action maximum does not bound an aggregate;
+    a linear caveat ("at most $500 in total") narrows by splitting, not by
+    conjunction: the children's shares sum to at most the parent's, recorded
+    by the issuer at delegation time (escrow, demarcation). Kept separate from
+    `Caveat`. (a) Static splitting: a budget tree of split nodes and spending
+    leaves; each leaf enforced locally, from its own share and running total,
+    with no shared store (`spending`). `leaves_le`, `bound_of_spends`,
+    `spending_bound` (over any run, the total across the tree is within the
+    root's budget); the issuer's check (`addKid`, `resplit`):
+    `resplit_refused` (an over-split is refused), `leaf_cannot_split`;
+    `resplit_ok`, `build_ok`, `chain_bound` (splitting composes down the
+    chain: every tree the issuer builds stays within the root's budget).
+    (b) A shared total: the budget issued as units, linear facts in the
+    store; a spend consumes the units it names, all or none (`shared`). For
+    any store meeting `StoreContract`: `contract_wf`, `conservation_of_meets`
+    (issued = available + consumed, from the contract alone), `shared_bound`
+    (no unit spent twice, spent at most issued, conservation). The bound is
+    conditional on the store's contract (linearizability).
+  - `BudgetUseCase.lean`: H's $500 split to A $300 and a $200 reserve, A's
+    to B $200 and C $100; over-splits refused (A, H, B's leaf, a reused id);
+    B's overspend refused; the total $500 (`tree_total`). The shared total:
+    five $100 units issued by H only; two spenders racing for the last two
+    units, one succeeds and the other gets nothing; conservation.
+  - `ReplicatedVerifier.lean`: the bank as several replicas, each checking
+    tokens statelessly (`Verifier.Valid`), with single use recorded as the
+    consumption of a linear fact, the capability's use (nonce and expiry), in
+    one shared store; the environment routes each attempt to a replica
+    (`replicated`). `accepted_once`, `accepted_caps_once` (for any store
+    meeting `StoreContract`, no capability accepted twice across replicas),
+    `accepted_valid`; `perReplica_double_accept`, `perReplica_not_once` (with
+    a used set per replica, two replicas each accept the same capability:
+    a decided counterexample), `replicated_single_accept`;
+    `replicated_refines` (with the sequential store, a chronological trace
+    and nonces fresh within a capability's lifetime, the replicas allow
+    exactly what the single `Verifier` allows, whatever the routing).
+  - `ReplicatedVerifierUseCase.lean`: the bank's replicas on H's capability
+    for B: two replicas, one accepts; a replay refused; with per-replica used
+    sets, both accept; a later capability reusing the nonce accepted; the same
+    allowed set as the single verifier.
 - `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
   extensions (X1–X19), and the ARIA side.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.

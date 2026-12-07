@@ -20,3 +20,9 @@ import AgentActivity.VerifierMachine
 import AgentActivity.Facts
 import AgentActivity.Continuation
 import AgentActivity.ContinuationUseCase
+import AgentActivity.TaskIssuance
+import AgentActivity.TaskIssuanceUseCase
+import AgentActivity.Budget
+import AgentActivity.BudgetUseCase
+import AgentActivity.ReplicatedVerifier
+import AgentActivity.ReplicatedVerifierUseCase
