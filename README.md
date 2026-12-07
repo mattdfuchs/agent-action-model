@@ -270,6 +270,67 @@ checked separately: there must be a run, in the world, whose every act passes
     agent's signer releases the second only after a rejection receipt.
     Receipts: within, not established (merchant only, merchant as processor,
     Error, another checkout), outside (another payee or amount).
+  - `Machine.lean`: the runtime contract. A `Machine` has an initial state, a
+    pure `decide : S → E → O` and an `update : S → E → S`, kept apart: the
+    decision over a snapshot is what a policy can express; the update, and its
+    happening in the same step as the decision (atomicity), is the runtime's
+    contract. `run` and `trace` over a list of events: environment
+    nondeterminism (a lost response, an unknown outcome, an adversary) is the
+    trace, and an environment assumption is an admission predicate
+    (`AdmittedFrom`). One induction lemma (`induction`, `induction₀`): an
+    invariant over the state and the history of decisions, preserved by every
+    admitted step, holds after every admitted run (`run_inv`, `reachable_inv`
+    for state invariants). A runtime element's guarantee is a `Contract` (for
+    each event and the history before it, the acceptable outputs); `Meets`
+    says a machine meets it on every trace, `meets_of_inv` proves it by an
+    invariant, and theorems are stated for any machine meeting the contract.
+    `prod`: two machines on shared events, with run, trace, invariants and
+    contracts carried through the projections.
+  - `VerifierMachine.lean`: the bank's verifier as a machine
+    (`Verifier.machine`); its runs and accepted attempts are `Verifier.run` and
+    `Verifier.allowed` (`machine_run`, `machine_accepted`), so every theorem of
+    `Verifier.lean` holds of the machine, statements unchanged.
+    `allowed_once_by_induction` re-derives `allowed_once`, same statement,
+    through the induction lemma, with `Chronological` as an admission.
+  - `Facts.lean`: facts as tokens: id, issuer, kind (persistent or linear),
+    payload; `Standing` says who may issue what. The linear store (`store`) is
+    a machine: issue with standing and a fresh id, read, atomic
+    test-and-consume. `conservation` (and `conservation_run`): issued linear =
+    available + consumed. `read_any_times`, `consume_refused_after`,
+    `consume_once` (no id consumed twice over any trace),
+    `persistent_not_consumable`, `issued_with_standing`. The premise: the store
+    is one machine whose steps are atomic; a real store shared by verifiers
+    must be linearizable with respect to it. Stated observably as
+    `StoreContract`: `store_meets`, and `consume_once_of_meets` for any store
+    meeting it.
+  - `Continuation.lean`: attempts and continuations. The target's attempt
+    contract (`AttemptContract`), for any target: a take-up only in the
+    capability's window and with no live earlier take-up of the nonce; a retry
+    in the window answered with a replay, not refused; a replay a true
+    statement about the earlier take-up; a take-up reports its effect
+    truthfully, or `unknown` (consume and execute not atomic). `target` meets
+    it (`target_meets`). `take_up_once` (the effect executes at most once per
+    capability) and `retry_same_attempt` (a retry is a replay of the original
+    outcome, or refused). The world (`world`): target, fact store and gate. The
+    target's answer becomes the performer's outcome fact (X17; standing: the
+    performer only), linear when `completed`. A new attempt for a task is
+    allowed only once every earlier one is closed by the performer's
+    `notExecuted` (a hold); a continuation needs the performer's `completed`
+    for an attempt of its task, and consumes it if it is a consuming one.
+    Theorems over arbitrary traces: `cont_after_success` and (with the target
+    meeting its contract and no post signed as the performer)
+    `cont_after_execution`; `held_blocks`, `fresh_attempt_held`,
+    `release_by_performer`; `consume_once_world`; `world_target_trace` and
+    `world_take_up_once`; `world_conservation`.
+  - `ContinuationUseCase.lean`: B's booking at T as the upstream, sending the
+    résumé link (reads) and booking a room (consumes) as continuations. The
+    honest run; a lost response holds the downstream; a retry with the same
+    nonce gets the original outcome with no second execution; a new
+    capability while the first is unknown is refused; a forged outcome fact
+    from B is refused; two room bookings race and one wins; a hold released by
+    T's `notExecuted` allows a fresh attempt; read-back establishes the
+    outcome; T's call statement `s4` is the outcome fact (`failedAfterEffects`
+    maps to `unknown`). `cont_after_booking`, `booked_once`, `one_room`.
 - `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
   extensions (X1–X19), and the ARIA side.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.

@@ -15,3 +15,8 @@ import AgentActivity.Issuance
 import AgentActivity.IssuanceUseCase
 import AgentActivity.AP2
 import AgentActivity.AP2UseCase
+import AgentActivity.Machine
+import AgentActivity.VerifierMachine
+import AgentActivity.Facts
+import AgentActivity.Continuation
+import AgentActivity.ContinuationUseCase
