@@ -10,6 +10,18 @@ statuses, the invocation's and effects' times and keys, and the key set). Each
 `#guard` checks the vector's expected outcome and invariant, and
 `within_window` where the vector states it. Times are milliseconds.
 
+**How these 40 were chosen, and what checks them now.** AMEP has 350 vectors in
+`positive/` and `must-reject/` at 9c4f4a3. These 40 come from a filename search
+(singletary, revoked, revocation, skew, propagation, status, root-with-live,
+operator, window) that picked 56; the 16 below turn on what the model leaves
+out. A later check found the search complete for I6 (all 14) and for the I7
+vectors on revocation status and windows, and found it missed five plain
+validity-window I2 vectors, now in scope. The hand translations remain as a
+second, independent reading: `amep-vectors` (`AmepJson.lean`) decodes the JSON
+files mechanically, runs the verdict on every vector `vectors/scope.tsv` puts in
+the revocation fragment, and checks that each decoded packet equals the hand one
+here.
+
 All the vectors share one shape: m-1 (exp 100) ← d-1 (exp 90), both signed by
 `issuer-1`; invocation i-1 at t = 10 under d-1, signed by `host-1`.
 

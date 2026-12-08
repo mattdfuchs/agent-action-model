@@ -42,7 +42,7 @@ The use case's five questions, and where each is answered here:
 | 2. Which of H's constraints survived the hand-off? | `Claims.Narrows` and `Delegation parent` (`Intent.lean`): each grant within one of the parent's (actions and resources, AMEP 0.3 §5.3), flows, views, ceiling, expiry, depth. H's exclusion of executives is treated as an instruction in the prompt, not authority: whether it was passed on is what an intent on the chain (X18) and AMEP's `purpose` would make checkable, and whether B applied it is for the record to show (B reads the levels). Denies that are authority, as paths to a condition, are proposed as X10 (not modelled). |
 | 3. Was A allowed to delegate at all? | Depth (`Narrows`: the child's depth is smaller; a one-time capability does not count against it). Who may sign is X15 (above). |
 | 4. Did the effective scope grow along the chain? | `Narrows`, checked when the configuration is written: a widening delegation does not compile (`UseCase.lean`). `Doable.lean` adds the converse: a delegation can narrow correctly and still permit nothing, or permit the acts while leaving the delegate unable to read the facts they rely on. |
-| 5. Had anything upstream been revoked when B acted? | Grants: `Revocation.lean`, after AMEP §5.12, checked against AMEP's I6 vectors (`RevocationVectors.lean`) and in the scenario (`RevocationUseCase.lean`). At decision time: confirmations with lifetimes from each element's signer, and the bound that nothing is allowed from `d + maxLife` on once an issuer revokes at `d` (`Capability.lean`, `Verifier.lean`, `Issuance.lean`). Facts are still trusted until they expire; their revocation is not modelled. |
+| 5. Had anything upstream been revoked when B acted? | Grants: `Revocation.lean`, after AMEP §5.12, checked against AMEP's revocation vectors, mechanically (`lake exe amep-vectors`) and by hand (`RevocationVectors.lean`) and in the scenario (`RevocationUseCase.lean`). At decision time: confirmations with lifetimes from each element's signer, and the bound that nothing is allowed from `d + maxLife` on once an issuer revokes at `d` (`Capability.lean`, `Verifier.lean`, `Issuance.lean`). Facts are still trusted until they expire; their revocation is not modelled. |
 
 The use case's open questions:
 
@@ -120,6 +120,19 @@ checked separately: there must be a run, in the world, whose every act passes
     (all 14 I6 vectors, and the I7, I2-on-the-same-clocks and positive ones that
     bear on liveness), hand-translated; each `#guard` checks the expected
     outcome. The 16 excluded, and why, are listed in the file.
+  - `AmepJson.lean` and `lake exe amep-vectors <amep-checkout>`: the
+    mechanical check. Decodes AMEP's vector files into the revocation model,
+    runs the verdict on each vector `vectors/scope.tsv` puts in scope (45 at
+    9c4f4a3: the 40 above and five validity-window vectors), compares it with the
+    vector's own `expect`, and checks each hand translation against the decoded
+    packet. Signatures are not verified (an object with a `proof` counts as
+    signed); times may be numbers or RFC 3339. To get the vectors at the pin:
+    `git -C <amep> archive 9c4f4a3 vectors | tar -x -C <dir>`.
+  - `vectors/scope.tsv`: all 350 of AMEP's vectors at 9c4f4a3, sorted against
+    the model with a reason each: 101 in scope, 127 partly (the verdict turns on
+    a detail the model abstracts), 122 out. The 45 run are the revocation
+    fragment; the other 56 in scope wait on an AMEP-shaped check for their
+    fragment (attenuation next).
   - `RevocationUseCase.lean`: the scenario's m-1 and d-1 with status services.
     A status as of the call is stale for T's later booking; revoking m-1 between
     the call and the booking is violated, or unresolved on silent clocks, or

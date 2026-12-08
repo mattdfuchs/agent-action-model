@@ -3,3 +3,9 @@ defaultTargets = ["AgentActivity"]
 
 [[lean_lib]]
 name = "AgentActivity"
+
+# Runs AMEP's conformance vectors against the revocation model:
+# `lake exe amep-vectors <amep-checkout>` (see AmepVectors.lean).
+[[lean_exe]]
+name = "amep-vectors"
+root = "AmepVectors"
