@@ -4,10 +4,15 @@ import AgentActivity.RevocationVectors
 /-!
 # `amep-vectors`: run AMEP's vectors against the revocation model
 
-    lake exe amep-vectors <amep-checkout> [scope.tsv]
+    lake exe amep-vectors <amep-checkout> [scope.tsv [keys.json]]
 
 `<amep-checkout>` is a directory holding AMEP's `vectors/` at the commit named in
-the scope file (by default `vectors/scope.tsv` in this repository). For each
+the scope file (by default `vectors/scope.tsv` in this repository). The key set
+is `<amep-checkout>/vectors/keys.json` unless a third argument names another,
+relative to the checkout: the delegation-continuity folder has its own,
+
+    lake exe amep-vectors <amep-checkout> vectors/scope-dc.tsv \
+      interop/w3c-agent-identity/delegation-continuity/keys.json For each
 vector the scope file puts in the `revocation` fragment, the vector's JSON is
 decoded (`AmepJson`), the model's verdict is computed, and it is compared with
 the vector's `expect`. For the vectors also translated by hand in
@@ -83,12 +88,14 @@ def scopeRows (path : System.FilePath) : IO (List (String × String)) := do
       | _ => none
 
 def main (args : List String) : IO UInt32 := do
-  let (root, scope) ← match args with
-    | [r] => pure (r, "vectors/scope.tsv")
-    | [r, s] => pure (r, s)
-    | _ => throw (IO.userError "usage: amep-vectors <amep-checkout> [scope.tsv]")
+  let (root, scope, keyPath) ← match args with
+    | [r] => pure (r, "vectors/scope.tsv", none)
+    | [r, s] => pure (r, s, none)
+    | [r, s, k] => pure (r, s, some k)
+    | _ => throw (IO.userError "usage: amep-vectors <amep-checkout> [scope.tsv [keys.json]]")
   let root : System.FilePath := root
-  let keys ← match keySet (← readJson (root / "vectors" / "keys.json")) with
+  let keyFile : System.FilePath := (keyPath.map (root / ·)).getD (root / "vectors" / "keys.json")
+  let keys ← match keySet (← readJson keyFile) with
     | .ok ks => pure ks
     | .error e => throw (IO.userError s!"keys.json: {e}")
   let rows ← scopeRows scope

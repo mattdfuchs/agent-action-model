@@ -67,7 +67,7 @@ def correct := run
 /-- The PEP's check holds for the correct run, so `pep_prevents` applies. -/
 example : correct.PepChecked := by decide
 example : correct.verdictWith ext ≠ .violated .I6 ∧ ∀ g, correct.verdictWith ext ≠ .unresolved .I7 g :=
-  pep_prevents correct ext (by decide) rfl (by decide) (by decide)
+  pep_prevents correct ext (by decide) (by decide) rfl (by decide) (by decide)
 
 /-! ### 2. A status as of the call only -/
 

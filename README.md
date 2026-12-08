@@ -119,13 +119,15 @@ checked separately: there must be a run, in the world, whose every act passes
     on the chain or by the root principal), standing required by the key set, a
     body's record signed by a group against its threshold (§12.5.2), and lookup
     records that never satisfy rule 3 (§5.12.6). Must-staple and revocation logs
-    are not modelled.
+    are not modelled. The chain itself is checked (`chainVerified`, §10.2 steps
+    1–2: it leads to a root, and each node is signed by a known key with a role
+    that may sign it), unresolved (I7) otherwise.
     The verdict follows the verifier's step order, with deferred findings
     (`findings`, `settle`). Two extensions, off in AMEP's verdict: a status counts
     only if signed by the service the node names (`statusService`), and a stale,
     an unfetched and a failed-fetch status are told apart (`statusReasons`).
-    `pep_prevents`: if the packet's only revocation evidence is the PEP's
-    statuses, none revoked, each from a signer with standing and fresh for every
+    `pep_prevents`: if the PEP verified the chain, and the packet's only
+    revocation evidence is the PEP's statuses, none revoked, each from a signer with standing and fresh for every
     action, the verdict is neither violated (I6) nor unresolved (I7). `honest_no_I6`: if every reported
     time is within its key's declared skew, each action is at most `L` after a
     revocation in true time, and the node's window exceeds `L + 2(ε_revoker +
@@ -140,9 +142,12 @@ checked separately: there must be a run, in the world, whose every act passes
     v0.3.9: the 40 above, five validity-window vectors, 25 new in 0.3.8 on the
     default bound's reach, status dating and the root grantor's standing, 21 new
     in 0.3.9 on standing to revoke, groups, standing required by the key set and
-    lookup records, and the unversioned standing vector now that `amep_version`
-    is read), compares it with the vector's own `expect`, and checks each hand
-    translation against the decoded packet: 92 of 92 agree. Signatures are not
+    lookup records, the unversioned standing vector now that `amep_version`
+    is read, and four decided by the chain check: a forged mandate, no mandate,
+    a mandate minted by a host key, a missing parent), compares it with the
+    vector's own `expect`, and checks each hand translation against the decoded
+    packet: 96 of 96 agree. An optional third argument names the key set, for
+    suites that carry their own. Signatures are not
     verified (an object with a `proof` counts as signed); times may be numbers or
     RFC 3339. To get the vectors at the pin: `git -C <amep> archive v0.3.9 vectors
     | tar -x -C <dir>`.
@@ -179,11 +184,44 @@ checked separately: there must be a run, in the world, whose every act passes
     revocation signed by Acme's issuing key has none (Acme is m-1's `issuer` but
     signed nothing on the chain), so 0.3.9 sets it aside and the executed booking
     is preserved, while the run model's PEP still refuses it.
+    **Core and profiles.** The PEP is `core ∧ profile`. The core is what no
+    deployment may drop (narrowing to a mandate, the claims presented, no node
+    revoked by a signer with standing, the act's goal, so every substitution,
+    the actor as holder, and the loosest signer rule any profile may choose). A
+    `Profile` is an organisation's choices on top: who may sign (root issuer,
+    keys that resolve to nobody), whether the actor's key must resolve, whether
+    any revocation is honoured, whether reads must name their records (X9), and
+    the deployment's obligations (gate, independent observers, declared skews,
+    the window rule; `Profile.admits`). A field can only add a check.
+    `pep_calls_ok` and `pep_latency_order` hold for every profile;
+    `forwarded_mono`: a stricter profile forwards a subset on every trace.
+    `model` (the model's choices) and `amep039` (AMEP 0.3.9's) are not ordered;
+    `profileDiff` lists every call on the scenario runs where they differ:
+    reads through a view, d-1 signed by the root issuer or an unresolvable key,
+    and a revocation without standing. The profile's name is written into the
+    root mandate as `x-profile` (an extension member AMEP ignores), a proposal
+    for how a verifier would learn which rules apply.
+    **Refused substitutions.** Four calls B could make with the real signed
+    facts (an interviewer not on the panel, another employee's calendar,
+    another slot than the candidate chose, the interviewer of another
+    interview), each refused by the core under every profile. With no PEP,
+    AMEP sees the two that change the resource (`violated` I2, as the model's
+    `scopeFindings` reads the packet) and not the two that change only an
+    argument (`preserved`): an invocation carries only a digest of its
+    arguments, and no claim constrains their values. With `Deployment.facts`
+    the invocations carry the arguments and the facts as extension members
+    (`x-call`, `x-facts`), which AMEP ignores.
   - `vectors/scope.tsv`: all 496 of AMEP's vectors at v0.3.9, sorted against
-    the model with a reason each: 152 in scope, 167 partly (the verdict turns on
-    a detail the model abstracts), 177 out. The 92 run are the revocation
-    fragment; the other 60 in scope wait on an AMEP-shaped check for their
+    the model with a reason each: 154 in scope, 165 partly (the verdict turns on
+    a detail the model abstracts), 177 out. The 96 run are the revocation
+    fragment; the other 58 in scope wait on an AMEP-shaped check for their
     fragment (attenuation next).
+  - `vectors/scope-dc.tsv`: AMEP 0.3.9's 23 delegation-continuity vectors (the
+    W3C Agent Identity CG folder's, identical apart from its README), sorted the same way:
+    7 in, 11 partly, 5 out. Run `lake exe amep-vectors <amep-checkout>
+    vectors/scope-dc.tsv interop/w3c-agent-identity/delegation-continuity/keys.json`:
+    7 of 7 agree. The other 16 turn on attenuation (I1), scope (I2), approval
+    (I8) or independence (I10), which the decoder does not read.
   - `RevocationUseCase.lean`: the scenario's m-1 and d-1 with status services.
     A status as of the call is stale for T's later booking; revoking m-1 between
     the call and the booking is violated, or unresolved on silent clocks, or

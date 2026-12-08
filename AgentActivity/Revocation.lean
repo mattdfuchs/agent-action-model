@@ -77,16 +77,21 @@ The model computes the same: `findings` lists them in step order (liveness at
 the invocation, an unverified revocation, statuses at the invocation; then for
 each effect, liveness, statuses, validity) and `settle` applies the rule. A
 malformed object makes the result `unresolved` (I7) whatever else it shows.
+Before the findings, `chainVerified` applies §10.2 steps 1 and 2 to the chain:
+the authority must lead to a root with no parent, and every node on it be signed
+by a key of the key set with a role that may sign it (mandate `issuer`,
+delegation `issuer` or `host`); otherwise `unresolved` (I7), `chain`.
 
-**Left out:** everything in §10.2 that is not liveness or validity (chain
-signatures, I1, I3, I4, I9, I10, I11, receipts, approvals, limits, decisions),
+**Left out:** everything in §10.2 that is not the chain, liveness or validity
+(the invocation's and interpretation's signatures, I1, I3, I4, I9, I10, I11, receipts, approvals, limits, decisions),
 signing-key revocation and validity (§12.4, §12.4.1: issuance against the key's
 interval, retirement manifests, citations), an intent's validity, the
 invocation's own time against `nbf`/`exp` (§5.12.3 speaks of effects), the
 admission of an actor's own record, must-staple (§5.12.6: the staple is named by
 a digest in the gate's decision), and revocation logs (§5.12.7: order by log
 index, inclusion proofs, witnessed checkpoints). Signatures are not verified: a
-proof with a signature counts. The chain is assumed to resolve to a mandate.
+proof with a signature counts. A root with no parent is taken to be a
+mandate (a delegation must name its parent).
 
 **Extensions** (named, off in `amep`, on in `ext`):
 - `statusService`: a revocation status counts for a node only if its signer is
@@ -133,6 +138,7 @@ structure Node where
   principal : Option String := none     -- a mandate's `principal`
   revBy     : List String := []         -- `revocation.by` (§5.12.5)
   standingBy : List String := []        -- `standing.by` (§5.12.5)
+  sigOk     : Bool := true              -- the node carries a signature (`proof.sig`)
 deriving Repr, DecidableEq
 
 /-- A revocation. `kid` is the key, or, for a body's record (§12.5.2), the group
@@ -205,6 +211,7 @@ deriving Repr, DecidableEq
 inductive Gap
   | malformed | unsignedRevocation | ordering
   | issuerStanding                       -- the root's key requires standing, and no source is named (v0.3.23)
+  | chain                                -- no root mandate, or a node on the chain unverified (§10.2 steps 1–2)
   | statusMissing                        -- AMEP's one gap for the three below
   | statusStale | statusNone | statusFetchFailed   -- EXT (statusReasons)
 deriving Repr, DecidableEq
@@ -295,7 +302,7 @@ def Packet.answers (p : Packet) (s : Status) : Bool :=
 inductive Member | revocation | standing
 deriving Repr, DecidableEq
 
-/-- The root of the chain (the model assumes it is a mandate). -/
+/-- The root of the chain (a mandate, where `chainVerified` holds). -/
 def Packet.root? (p : Packet) : Option Node := p.chain.getLast?
 
 /-- The key that signed root mandate `n` requires a status of its standing: `by`
@@ -590,8 +597,23 @@ def Packet.findings (p : Packet) (e : Ext) : List Finding :=
   p.statusFindings e p.invocation ++
   p.effects.flatMap fun a => p.liveness e a ++ p.statusFindings e a ++ p.validity a
 
+/-- **The chain** (AMEP §10.2 steps 1 and 2, for the chain only): the invocation's
+    authority leads to a root (a node with no parent, a mandate in a schema-valid
+    packet), and every node on the chain is signed by a key of the key set with a
+    role that may sign it: `issuer` for the mandate, `issuer` or `host` for a
+    delegation (§12.5). The invocation's and interpretation's own signatures are
+    not checked here. Until 2026-12-08 the model assumed the chain. -/
+def Packet.chainVerified (p : Packet) : Bool :=
+  match p.chain.getLast? with
+  | none => false
+  | some root =>
+    root.parent.isNone &&
+    p.chain.all fun n =>
+      p.verified (some n.signer) n.sigOk none (if n.parent.isNone then ["issuer"] else ["issuer", "host"])
+
 def Packet.verdictWith (p : Packet) (e : Ext) : Verdict :=
   if p.malformed then .unresolved .I7 .malformed
+  else if !p.chainVerified then .unresolved .I7 .chain
   else settle (.preserved (p.firstWithin e)) (p.findings e)
 
 /-- AMEP 0.3.9's verdict. -/
@@ -710,8 +732,10 @@ theorem no_events (p : Packet) (e : Ext) (hr : p.revocations = [])
     statuses (none revoked, no standing ended, each fresh for every action) and
     nothing is malformed, the verdict is neither `violated` (I6) nor
     `unresolved` (I7). It can still be an I2 result from `nbf`/`exp`, which the
-    PEP's status check does not touch. -/
+    PEP's status check does not touch. The PEP also verified the chain it
+    checked (`hc`). -/
 theorem pep_prevents (p : Packet) (e : Ext) (hm : p.malformed = false)
+    (hc : p.chainVerified = true)
     (hr : p.revocations = [])
     (hs : ∀ s ∈ p.statuses, s.revokedAt = none ∧ s.standing.bind Standing.endedAt = none)
     (h : p.PepChecked) :
@@ -735,7 +759,7 @@ theorem pep_prevents (p : Packet) (e : Ext) (hm : p.malformed = false)
     exact validity_I2 p a f hf
   have hmem := settleFrom_mem none (.preserved (p.firstWithin e)) (p.findings e)
   unfold Packet.verdictWith settle
-  simp only [hm, Bool.false_eq_true, if_false]
+  simp only [hm, hc, Bool.not_true, Bool.false_eq_true, if_false]
   constructor
   · intro heq
     rw [heq] at hmem
@@ -851,20 +875,22 @@ theorem honest_no_I6 (p : Packet) (e : Ext) (L : Ms)
   unfold Packet.verdictWith
   split
   · simp
-  · have hmem := settleFrom_mem none (.preserved (p.firstWithin e)) (p.findings e)
-    unfold settle
-    constructor
-    · intro heq
-      rw [heq] at hmem
-      rcases hmem with h0 | ⟨_, h0, _⟩ | ⟨f, hf, hv⟩
-      · cases h0
-      · cases h0
-      · exact (hnot f hf .malformed).1 hv
-    · intro g heq
-      rw [heq] at hmem
-      rcases hmem with h0 | ⟨_, h0, _⟩ | ⟨f, hf, hv⟩
-      · cases h0
-      · cases h0
-      · exact (hnot f hf g).2 hv
+  · split
+    · simp
+    · have hmem := settleFrom_mem none (.preserved (p.firstWithin e)) (p.findings e)
+      unfold settle
+      constructor
+      · intro heq
+        rw [heq] at hmem
+        rcases hmem with h0 | ⟨_, h0, _⟩ | ⟨f, hf, hv⟩
+        · cases h0
+        · cases h0
+        · exact (hnot f hf .malformed).1 hv
+      · intro g heq
+        rw [heq] at hmem
+        rcases hmem with h0 | ⟨_, h0, _⟩ | ⟨f, hf, hv⟩
+        · cases h0
+        · cases h0
+        · exact (hnot f hf g).2 hv
 
 end AgentActivity.Revocation

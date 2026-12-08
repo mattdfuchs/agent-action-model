@@ -227,7 +227,8 @@ def node (j : Json) : Dec Node := do
            | some st => str? st "status_ref" | none => pure none),
          principal,
          revBy := ids (rev.bind (field? · "by")),
-         standingBy := ids (stand.bind (field? · "by")) }
+         standingBy := ids (stand.bind (field? · "by")),
+         sigOk := signed j }
 
 def revocation (v03 : Bool) (j : Json) : Dec Revocation := do
   let (kid, sigOk, proofs) ← recordSigner v03 j
