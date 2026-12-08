@@ -14,20 +14,27 @@ the 40 vectors also translated by hand it checks that the two translations give
 the same packet.
 
 **What is read.** Only what the revocation model reads:
-* the key set (`vectors/keys.json`): `kid`, `roles`, `operator`, `clock_skew`;
+* the key set (`vectors/keys.json`): `kid`, `roles`, `operator`, `clock_skew`,
+  and (0.3.9) `controller`, a group's `members` and `threshold`, `lifecycle.by`,
+  and a required `standing` (`by`, `since`);
 * each mandate's and delegation's `id`, `parent`, signer (`proof.kid`), the
-  claims' `nbf` and `exp`, and `revocation.window` and `revocation.status_ref`;
+  claims' `nbf` and `exp`, `revocation.window`, `revocation.status_ref` and
+  `revocation.by`, a mandate's `principal`, and `standing.status_ref` and
+  `standing.by`;
 * the invocation's `authority_ref`, `t` and signer;
 * each effect's `executed.t` and signer;
 * each revocation's `target`, `t` and signer, and each status's `target`,
-  `as_of`, `revoked_at` and signer.
+  `as_of`, `revoked_at`, `standing`, `ended_at`, `lookup` and signer; a signer is
+  `proof.kid`, or, for a body's record in an AMEP 0.3 packet, `signer` with the
+  kids of its `proofs`;
+* the packet's `amep_version`.
 
 **What is not.** Signatures are not verified: an object counts as signed when it
 carries a `proof` with a `sig`, as the model's signature premise has it. A key's
 own revocation and validity (`revoked`, `nbf`, `exp` in the key set) are not
 read; the vectors that turn on them are out of scope. Everything else in the
 packet (claims other than validity, interpretations, approvals, receipts'
-observers) is ignored, so a vector is in scope only if its verdict turns on
+observers, decisions, staples, revocation logs and checkpoints) is ignored, so a vector is in scope only if its verdict turns on
 what is read. The scope is declared, in `vectors/scope.tsv`, not inferred.
 
 **Times.** AMEP's times are seconds, as JSON numbers (possibly fractional) or
@@ -63,6 +70,13 @@ def arr (j : Json) (k : String) : Dec (List Json) :=
   match field? j k with
   | some v => (·.toList) <$> v.getArr?
   | none => pure []
+
+/-- A `by` member: one key id or a list of them. -/
+def ids (j : Option Json) : List String :=
+  match j with
+  | some (.str s) => [s]
+  | some (.arr a) => a.toList.filterMap fun x => x.getStr?.toOption
+  | _ => []
 
 /-! ## Times -/
 
@@ -157,10 +171,42 @@ def signed (o : Json) : Bool :=
   | some p => (field? p "sig").isSome
   | none => false
 
+/-- A revocation's or status's signer (§12.5.2): its `proof.kid`; or, for a body's
+    record in an AMEP 0.3 packet, the group in `signer`, with its proofs' kids and
+    whether each carries a signature. A record with both `proof` and `proofs` is
+    not a well-formed proof set: `some []`, which never verifies. -/
+def recordSigner (v03 : Bool) (o : Json) : Dec (Option String × Bool × Option (List String)) := do
+  match v03, field? o "proofs" with
+  | true, some (.arr ps) =>
+    if (field? o "proof").isSome then pure (← signer? o, signed o, some [])
+    else
+      let kids := ps.toList.map fun p => ((str? p "kid").toOption.join).getD ""
+      pure (← str? o "signer", ps.toList.all fun p => (field? p "sig").isSome, some kids)
+  | true, some _ => pure (← signer? o, signed o, some [])
+  | _, _ => pure (← signer? o, signed o, none)
+
 def key (j : Json) : Dec Key := do
   let roles ← (← arr j "roles").mapM (·.getStr?)
   let skew ← time? j "clock_skew"
-  pure { kid := ← str j "kid", roles, operator := ← str? j "operator", skew }
+  let group ← match field? j "group" with
+    | some g => do
+      let members := ids (field? g "members")
+      let th ← match field? g "threshold" with
+        | some (.num n) => if n.exponent == 0 && 0 ≤ n.mantissa then pure n.mantissa.toNat else pure 0
+        | _ => pure 0
+      pure (some (members, th))
+    | none => pure none
+  let lifecycleBy := match field? j "lifecycle" with
+    | some l => ids (field? l "by")
+    | none => []
+  let standingReq ← match field? j "standing" with
+    | some st =>
+      if field? st "required" == some (.bool true) then do
+        pure (some (ids (field? st "by"), ← time? st "since"))
+      else pure none
+    | none => pure none
+  pure { kid := ← str j "kid", roles, operator := ← str? j "operator", skew,
+         controller := ← str? j "controller", group, lifecycleBy, standingReq }
 
 /-- The key set: `vectors/keys.json`, an object from kid to key. -/
 def keySet (j : Json) : Dec (List Key) := do
@@ -170,33 +216,83 @@ def keySet (j : Json) : Dec (List Key) := do
 def node (j : Json) : Dec Node := do
   let claims := (field? j "claims").getD (Json.mkObj [])
   let rev := field? j "revocation"
+  let stand := field? j "standing"
+  let principal ← if (← str? j "kind") == some "mandate" then str? j "principal" else pure none
   pure { id := ← str j "id", parent := ← str? j "parent",
          signer := (← signer? j).getD "",
          nbf := ← time? claims "nbf", exp := ← time? claims "exp",
          window := ← (match rev with | some r => time? r "window" | none => pure none),
-         statusRef := ← (match rev with | some r => str? r "status_ref" | none => pure none) }
+         statusRef := ← (match rev with | some r => str? r "status_ref" | none => pure none),
+         standingRef := ← (match stand with
+           | some st => str? st "status_ref" | none => pure none),
+         principal,
+         revBy := ids (rev.bind (field? · "by")),
+         standingBy := ids (stand.bind (field? · "by")) }
 
-def revocation (j : Json) : Dec Revocation := do
-  pure ⟨← str j "target", ← time (← field j "t"), ← signer? j, signed j⟩
+def revocation (v03 : Bool) (j : Json) : Dec Revocation := do
+  let (kid, sigOk, proofs) ← recordSigner v03 j
+  pure { target := ← str j "target", t := ← time (← field j "t"), kid, sigOk, proofs }
 
-def status (j : Json) : Dec Status := do
+/-- A status of the root grantor's standing (§5.12.4): `in_force` without
+    `ended_at`, or `ended` with it; anything else is not well formed. -/
+def standing (j : Json) : Dec (Option Standing) := do
+  match field? j "standing" with
+  | none => pure none
+  | some st =>
+    let ended ← time? j "ended_at"
+    pure <| some <| match st.getStr?.toOption, ended with
+      | some "in_force", none => .inForce
+      | some "ended", some t => .ended t
+      | _, _ => .malformed
+
+/-- A status's `lookup` (§5.12.6): absent or `answered`, `unavailable`,
+    `not_attempted`; anything else is malformed. -/
+def lookup (j : Json) : Lookup :=
+  match field? j "lookup" with
+  | none => .answered
+  | some (.str "answered") => .answered
+  | some (.str "unavailable") => .unavailable
+  | some (.str "not_attempted") => .notAttempted
+  | some _ => .malformed
+
+def status (v03 : Bool) (j : Json) : Dec Status := do
+  let (kid, sigOk, proofs) ← recordSigner v03 j
   pure { target := ← str j "target", asOf := ← time (← field j "as_of"),
-         revokedAt := ← time? j "revoked_at", kid := (← signer? j).getD "",
-         sigOk := signed j }
+         revokedAt := ← time? j "revoked_at", kid := kid.getD "",
+         sigOk, standing := ← standing j, lookup := lookup j, proofs }
 
 def action (t : Json) (o : Json) : Dec Action := do
   pure ⟨← time t, (← signer? o).getD ""⟩
 
+def version03 (p : Json) : Bool := field? p "amep_version" == some (.str "0.3")
+
 def packet (keys : List Key) (p : Json) : Dec Packet := do
+  let v03 := version03 p
   let nodes ← ((← arr p "mandates") ++ (← arr p "delegations")).mapM node
   let invs ← arr p "invocations"
   let [inv] := invs | throw s!"{invs.length} invocations; the model reads one"
   let effects ← (← arr p "effects").mapM fun e => do action (← field (← field e "executed") "t") e
   pure { keys, nodes, authority := ← str inv "authority_ref",
-         revocations := ← (← arr p "revocations").mapM revocation,
-         statuses := ← (← arr p "statuses").mapM status,
+         revocations := ← (← arr p "revocations").mapM (revocation v03),
+         statuses := ← (← arr p "statuses").mapM (status v03),
          invocation := ← action (← field inv "t") inv,
-         effects }
+         effects, v03 }
+
+/-- A packet with several invocations, as the revocation model reads it: one
+    `Packet` per invocation, with the chain, all revocations and statuses, the
+    invocation's `authority_ref`, and only the effects that name it. -/
+def packets (keys : List Key) (p : Json) : Dec (List (String × Packet)) := do
+  let v03 := version03 p
+  let nodes ← ((← arr p "mandates") ++ (← arr p "delegations")).mapM node
+  let revocations ← (← arr p "revocations").mapM (revocation v03)
+  let statuses ← (← arr p "statuses").mapM (status v03)
+  let effs ← arr p "effects"
+  (← arr p "invocations").mapM fun inv => do
+    let id ← str inv "id"
+    let mine := effs.filter fun e => (str? e "invocation").toOption.join == some id
+    let effects ← mine.mapM fun e => do action (← field (← field e "executed") "t") e
+    pure (id, { keys, nodes, authority := ← str inv "authority_ref", revocations, statuses,
+                invocation := ← action (← field inv "t") inv, effects, v03 })
 
 /-! ## The expectation -/
 
@@ -232,7 +328,7 @@ def samePacket (hand loaded : Packet) : Bool :=
   hand.nodes == loaded.nodes && hand.authority == loaded.authority &&
   hand.revocations == loaded.revocations && hand.statuses == loaded.statuses &&
   hand.invocation == loaded.invocation && hand.effects == loaded.effects &&
-  hand.fetchFailed == loaded.fetchFailed &&
+  hand.fetchFailed == loaded.fetchFailed && hand.v03 == loaded.v03 &&
   hand.keys.all (fun k => loaded.keys.find? (·.kid == k.kid) == some k)
 
 /-! ## Checks of the decoder itself -/

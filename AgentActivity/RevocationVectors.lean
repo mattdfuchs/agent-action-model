@@ -3,8 +3,9 @@ import AgentActivity.Revocation
 /-!
 # The revocation model against AMEP's vectors
 
-AMEP 0.3.5's conformance vectors that bear on liveness (stafordtituss/amep,
-`vectors/`, at 9c4f4a3), hand-translated: only the fields the model reads (the
+AMEP's conformance vectors that bear on liveness (stafordtituss/amep,
+`vectors/`, chosen at 0.3.5, 9c4f4a3; checked now at 0.3.9, 17d9a6a),
+hand-translated: only the fields the model reads (the
 chain's `nbf`, `exp` and `revocation` members and signers, revocations,
 statuses, the invocation's and effects' times and keys, and the key set). Each
 `#guard` checks the vector's expected outcome and invariant, and
@@ -21,6 +22,20 @@ second, independent reading: `amep-vectors` (`AmepJson.lean`) decodes the JSON
 files mechanically, runs the verdict on every vector `vectors/scope.tsv` puts in
 the revocation fragment, and checks that each decoded packet equals the hand one
 here.
+
+**0.3.8.** One of these moved: `different-named-operators--no-skew-declared--
+just-outside-the-default-bound` went from `positive/` to `must-reject/` (unresolved
+I6): 11 s from the revocation is outside the default 10 s bound but within what
+the keys could still declare. The guard follows it. The 0.3.8 vectors that are
+new to the fragment (standing, the reach, status dating) are run by the loader
+only; they are not translated by hand.
+
+**0.3.9.** None of these changed. The 0.3.9 vectors new to the fragment
+(standing to revoke, groups and thresholds, standing required by the key set,
+lookup records) are run by the loader only. The hand translations are
+unversioned packets, so the 0.3 rules (standing, groups, lookups) do not apply
+to them; `m1` carries the vectors' `principal` so that the decoded and the hand
+packets compare equal.
 
 All the vectors share one shape: m-1 (exp 100) ← d-1 (exp 90), both signed by
 `issuer-1`; invocation i-1 at t = 10 under d-1, signed by `host-1`.
@@ -55,7 +70,7 @@ All the vectors share one shape: m-1 (exp 100) ← d-1 (exp 90), both signed by
 | must-reject/effect-within-the-observer-s-clock-skew-before-exp | `vWithinBeforeExp` | unresolved I2 |
 | must-reject/effect-within-the-observer-s-clock-skew-before-nbf | `vWithinBeforeNbf` | unresolved I2 |
 | must-reject/different-named-operators--no-skew-declared--effect-within-the-default-bound-after-exp | `vDefaultAfterExp` | unresolved I2 |
-| positive/different-named-operators--no-skew-declared--just-outside-the-default-bound | `vDefaultOutside` | preserved |
+| must-reject/different-named-operators--no-skew-declared--just-outside-the-default-bound | `vDefaultOutside` | unresolved I6 (preserved at 0.3.5; moved in 0.3.8) |
 | positive/one-named-operator--no-skew-declared--ordered-as-given | `vOneOperator` | preserved |
 | positive/revocation-and-effect-on-different-operators--clocks--outside-their-skew | `vSkewOutside` | preserved |
 | positive/fresh-revocation-status | `vFreshStatus` | preserved |
@@ -96,16 +111,16 @@ open AgentActivity.Revocation
 
 /-! ## The key set (`vectors/keys.json`), the keys these vectors use -/
 
-def issuer1 : Key := ⟨"issuer-1", ["issuer", "approver"], none, none, none⟩
-def host1 : Key := ⟨"host-1", ["host"], none, none, none⟩
-def observer1 : Key := ⟨"observer-1", ["observer"], none, none, none⟩
-def issuerSkewed : Key := ⟨"issuer-skewed", ["issuer"], some "op:authority-source.example", some (sec 2), none⟩
-def observerSkewed : Key := ⟨"observer-skewed", ["observer"], some "op:store.example", some (sec 2), none⟩
-def observerSkewMalformed : Key := ⟨"observer-skew-malformed", ["observer"], some "op:store.example", some (sec 7200), none⟩
-def issuerOpA : Key := ⟨"issuer-operator-a", ["issuer"], some "op:authority-a.example", none, none⟩
-def observerOpB : Key := ⟨"observer-operator-b", ["observer"], some "op:store-b.example", none, none⟩
-def observerOpBTight : Key := ⟨"observer-operator-b-tight", ["observer"], some "op:store-b.example", some 100, none⟩
-def observerOpA : Key := ⟨"observer-operator-a", ["observer"], some "op:authority-a.example", none, none⟩
+def issuer1 : Key := ⟨"issuer-1", ["issuer", "approver"], none, none, none, none, none, [], none⟩
+def host1 : Key := ⟨"host-1", ["host"], none, none, none, none, none, [], none⟩
+def observer1 : Key := ⟨"observer-1", ["observer"], none, none, none, none, none, [], none⟩
+def issuerSkewed : Key := ⟨"issuer-skewed", ["issuer"], some "op:authority-source.example", some (sec 2), none, none, none, [], none⟩
+def observerSkewed : Key := ⟨"observer-skewed", ["observer"], some "op:store.example", some (sec 2), none, none, none, [], none⟩
+def observerSkewMalformed : Key := ⟨"observer-skew-malformed", ["observer"], some "op:store.example", some (sec 7200), none, none, none, [], none⟩
+def issuerOpA : Key := ⟨"issuer-operator-a", ["issuer"], some "op:authority-a.example", none, none, none, none, [], none⟩
+def observerOpB : Key := ⟨"observer-operator-b", ["observer"], some "op:store-b.example", none, none, none, none, [], none⟩
+def observerOpBTight : Key := ⟨"observer-operator-b-tight", ["observer"], some "op:store-b.example", some 100, none, none, none, [], none⟩
+def observerOpA : Key := ⟨"observer-operator-a", ["observer"], some "op:authority-a.example", none, none, none, none, [], none⟩
 
 def keys : List Key :=
   [issuer1, host1, observer1, issuerSkewed, observerSkewed, observerSkewMalformed,
@@ -115,7 +130,7 @@ def keys : List Key :=
 
 def m1 (window : Option Ms := none) (statusRef : Option String := none)
     (nbf : Option Ms := none) (signer := "issuer-1") : Node :=
-  { id := "m-1", signer, nbf, exp := some (sec 100), window, statusRef }
+  { id := "m-1", signer, nbf, exp := some (sec 100), window, statusRef, principal := some "user:alice" }
 
 def d1 (nbf : Option Ms := none) (signer := "issuer-1") : Node :=
   { id := "d-1", parent := some "m-1", signer, nbf, exp := some (sec 90) }
@@ -123,7 +138,7 @@ def d1 (nbf : Option Ms := none) (signer := "issuer-1") : Node :=
 def statusM1 : Option String := some "https://issuer.example/status/m-1"
 
 def rev (target : String) (t : Int) (kid := "issuer-1") : Revocation :=
-  ⟨target, sec t, some kid, true⟩
+  ⟨target, sec t, some kid, true, none⟩
 
 def st (asOf : Int) (revokedAt : Option Int := none) : Status :=
   { target := "m-1", asOf := sec asOf, revokedAt := revokedAt.map sec, kid := "issuer-1" }
@@ -176,7 +191,7 @@ def vSkewWithin := pkt (revs := [rev "m-1" 13 "issuer-skewed"]) (effs := [eff 11
 
 def vSkewOverHour := pkt (revs := [rev "m-1" 50 "issuer-skewed"]) (effs := [eff 11 "observer-skew-malformed"])
 def vWindowOverHour := pkt (m := m1 (window := some (sec 3601))) (revs := [rev "m-1" 15]) (effs := [eff 20])
-def vUnsignedRevocation := pkt (revs := [⟨"m-1", sec 5, none, false⟩])
+def vUnsignedRevocation := pkt (revs := [⟨"m-1", sec 5, none, false, none⟩])
 def vStaleStatus := pkt (m := m1 (statusRef := statusM1)) (sts := [st 3])
 def vStaleAtEffect := pkt (m := m1 (statusRef := statusM1)) (sts := [st 10])
 def vNoStatus := pkt (m := m1 (statusRef := statusM1))
@@ -226,7 +241,9 @@ def vWindowHour := pkt (m := m1 (window := some (sec 3600))) (revs := [rev "m-1"
 def vExactlySkewBeforeExp := pkt (effs := [eff 88 "observer-skewed"])
 def vValidityWindow := pkt (m := m1 (nbf := some (sec 5))) (d := d1 (nbf := some (sec 8)))
 
-#guard vDefaultOutside.verdict == .preserved none
+-- moved from positive/ in 0.3.8: 11 s before the revocation is outside the default 10 s
+-- bound but within what the keys could still declare, so the order decides nothing
+#guard vDefaultOutside.verdict == .unresolved .I6 .ordering
 #guard vOneOperator.verdict == .preserved none
 #guard vSkewOutside.verdict == .preserved none
 #guard vFreshStatus.verdict == .preserved none

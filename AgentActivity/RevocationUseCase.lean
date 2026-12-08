@@ -6,7 +6,10 @@ import AgentActivity.Revocation
 m-1 (H's mandate to A, issued by the authority) and d-1 (A's delegation to B,
 signed by H) each name a status service. B's call i-4 is at 1500 s, signed by
 B's host; T's booking (its effect) at 1501 s, observed by the calendar. Each key
-declares a clock skew of 0.1 s. Times are milliseconds.
+declares a clock skew of 0.1 s. Times are milliseconds. The statuses are dated
+1501.3 s: since AMEP 0.3.8 a status from another party must be dated after the
+action by more than the two keys' summed skew (0.2 s), so 1501.2 s no longer
+does.
 
 The guards show, in order:
 1. the correct run, with statuses fetched after the effect, is `preserved`;
@@ -27,12 +30,12 @@ open AgentActivity.Revocation
 def acmeStatus : String := "https://auth.acme.example/status"
 
 def keys (skew : Option Ms := some 100) : List Key :=
-  [ ⟨"issuer-acme", ["issuer"], some "op:acme", skew, none⟩,
-    ⟨"h-1", ["issuer"], some "op:acme", skew, none⟩,                      -- H signs d-1
-    ⟨"status-acme", ["issuer"], some "op:acme-status", skew, some acmeStatus⟩,
-    ⟨"host-b", ["host"], some "op:acme-agents", skew, none⟩,
-    ⟨"cal-1", ["observer"], some "op:calendar", skew, none⟩,
-    ⟨"issuer-other", ["issuer"], some "op:other", skew, some "https://other.example/status"⟩ ]
+  [ ⟨"issuer-acme", ["issuer"], some "op:acme", skew, none, none, none, [], none⟩,
+    ⟨"h-1", ["issuer"], some "op:acme", skew, none, none, none, [], none⟩,                      -- H signs d-1
+    ⟨"status-acme", ["issuer"], some "op:acme-status", skew, some acmeStatus, none, none, [], none⟩,
+    ⟨"host-b", ["host"], some "op:acme-agents", skew, none, none, none, [], none⟩,
+    ⟨"cal-1", ["observer"], some "op:calendar", skew, none, none, none, [], none⟩,
+    ⟨"issuer-other", ["issuer"], some "op:other", skew, some "https://other.example/status", none, none, [], none⟩ ]
 
 def m1 (window : Option Ms := none) : Node :=
   { id := "m-1", signer := "issuer-acme", exp := some (sec 5000), window, statusRef := some acmeStatus }
@@ -47,7 +50,7 @@ def status (target : String) (asOf : Ms) (kid := "status-acme") (revokedAt : Opt
   { target, asOf, revokedAt, kid }
 
 /-- Statuses fetched after the booking, from the named service. -/
-def freshStatuses : List Status := [status "m-1" 1501200, status "d-1" 1501200]
+def freshStatuses : List Status := [status "m-1" 1501300, status "d-1" 1501300]
 
 def run (sts : List Status := freshStatuses) (revs : List Revocation := []) (window : Option Ms := none)
     (skew : Option Ms := some 100) (failed : List String := []) : Packet :=
@@ -74,7 +77,7 @@ def atCallOnly := run (sts := [status "m-1" tCall, status "d-1" tCall])
 
 /-! ### 3. Revoking the mandate mid-action -/
 
-def revokeM1 : Revocation := ⟨"m-1", 1500500, some "status-acme", true⟩
+def revokeM1 : Revocation := ⟨"m-1", 1500500, some "status-acme", true, none⟩
 
 -- the cascade: d-1 is not revoked, but its parent is, before the booking
 def m1Revoked := run (revs := [revokeM1])
@@ -88,32 +91,32 @@ def m1RevokedWindow := run (revs := [revokeM1]) (window := some (sec 60))
 
 /-! ### 4a. Revoking d-1, the middle hop (no AMEP vector targets a delegation) -/
 
-def d1Revoked := run (revs := [⟨"d-1", 1500500, some "status-acme", true⟩])
+def d1Revoked := run (revs := [⟨"d-1", 1500500, some "status-acme", true, none⟩])
 #guard d1Revoked.verdict == .violated .I6
 -- through a status, too
-def d1RevokedByStatus := run (sts := [status "m-1" 1501200, status "d-1" 1501200 (revokedAt := some 1500500)])
+def d1RevokedByStatus := run (sts := [status "m-1" 1501300, status "d-1" 1501300 (revokedAt := some 1500500)])
 #guard d1RevokedByStatus.verdict == .violated .I6
 
 /-! ### 4b. A status from a key with no standing over the grant
 
 `issuer-other` holds role `issuer`, so AMEP counts its statuses for any node.
 With no status from the service the nodes name, AMEP still finds the status rule
-met; under the standing extension the statuses don't count. The reverse case is a
+met; under the status-service extension (`statusService`) the statuses don't count. The reverse case is a
 denial of service: a revocation shown by a key with no standing. -/
 
-def otherStatuses := run (sts := [status "m-1" 1501200 "issuer-other", status "d-1" 1501200 "issuer-other"])
+def otherStatuses := run (sts := [status "m-1" 1501300 "issuer-other", status "d-1" 1501300 "issuer-other"])
 #guard otherStatuses.verdict == .preserved none
 #guard otherStatuses.verdictExt == .unresolved .I7 .statusNone
 
-def otherRevokes := run (sts := freshStatuses ++ [status "m-1" 1501200 "issuer-other" (revokedAt := some 1400000)])
+def otherRevokes := run (sts := freshStatuses ++ [status "m-1" 1501300 "issuer-other" (revokedAt := some 1400000)])
 #guard otherRevokes.verdict == .violated .I6
 #guard otherRevokes.verdictExt == .preserved none
 
 /-! ### 4c. Stale, unfetched, failed: one gap in AMEP, three under the extension -/
 
-def stale := run (sts := [status "m-1" 1499000, status "d-1" 1501200])
-def unfetched := run (sts := [status "d-1" 1501200])
-def fetchFailed := run (sts := [status "d-1" 1501200]) (failed := ["m-1"])
+def stale := run (sts := [status "m-1" 1499000, status "d-1" 1501300])
+def unfetched := run (sts := [status "d-1" 1501300])
+def fetchFailed := run (sts := [status "d-1" 1501300]) (failed := ["m-1"])
 
 #guard stale.verdict == .unresolved .I7 .statusMissing
 #guard unfetched.verdict == .unresolved .I7 .statusMissing

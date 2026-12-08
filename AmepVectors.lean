@@ -49,7 +49,7 @@ def hand : List (String × Packet) :=
   ("vectors/must-reject/effect-within-the-observer-s-clock-skew-before-exp.json", vWithinBeforeExp),
   ("vectors/must-reject/effect-within-the-observer-s-clock-skew-before-nbf.json", vWithinBeforeNbf),
   ("vectors/must-reject/different-named-operators--no-skew-declared--effect-within-the-default-bound-after-exp.json", vDefaultAfterExp),
-  ("vectors/positive/different-named-operators--no-skew-declared--just-outside-the-default-bound.json", vDefaultOutside),
+  ("vectors/must-reject/different-named-operators--no-skew-declared--just-outside-the-default-bound.json", vDefaultOutside),
   ("vectors/positive/one-named-operator--no-skew-declared--ordered-as-given.json", vOneOperator),
   ("vectors/positive/revocation-and-effect-on-different-operators--clocks--outside-their-skew.json", vSkewOutside),
   ("vectors/positive/fresh-revocation-status.json", vFreshStatus),

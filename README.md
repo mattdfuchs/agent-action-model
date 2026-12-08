@@ -49,13 +49,14 @@ The use case's open questions:
 | Open question | Here |
 |---|---|
 | 1. Binding a delegation to the delegate's DID | d-1 names its `delegate` (required by X15), and the invocation carries the actor's own signature (X16). The ARIA sub-agent credential points at d-1's claims (`aria-amep.md` §4.2). |
-| 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`). Revocation status must be as of each action, the effects included (AMEP rule 3): a status fetched at the call is stale for the booking that follows it (`RevocationUseCase.lean`). At decision time, a confirmation whose lifetime the issuer promises covers the action instead (`Capability.lean`). |
+| 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`). Revocation status must be fresh for each action, the effects included (AMEP rule 3): a status fetched at the call is stale for the booking that follows it, and since AMEP 0.3.8 a status from another party must be dated after the action by more than the two keys' skews (`RevocationUseCase.lean`). Since 0.3.9 a revocation or status counts only from a signer with standing over its target (`Revocation.lean`). At decision time, a confirmation whose lifetime the issuer promises covers the action instead (`Capability.lean`). |
 | 4. Scope granularity below ARIA's three segments | Resources are full paths (X2) covering one interview, and reaching other people's records only through declared views (X9). |
 
 The AMEP side was first written against `spec/amep-v0.2.md` at
 stafordtituss/amep @031945b. The objects the model uses (grants, caveats beside
 them, call statements, revocation and status, approvals) are now checked against
-AMEP 0.3.5 (@9c4f4a3, suite v0.3.12); the rest is not yet. `aria-amep.md` gives
+AMEP 0.3.5 (@9c4f4a3, suite v0.3.12), and the revocation model has been
+re-pinned to AMEP 0.3.9 (tag v0.3.9, 17d9a6a); the rest is not yet. `aria-amep.md` gives
 the state of each extension (X1–X19).
 
 ## Two layers
@@ -108,30 +109,80 @@ checked separately: there must be a run, in the world, whose every act passes
     act passes, and every fact an act relies on is one B could read under d-1
     (`Run.Obtained`). d-1 without `ats.read` passes every act and fails the
     second half.
-  - `Revocation.lean`: liveness of the chain, after AMEP 0.3.5 §5.12 (I6, I7):
+  - `Revocation.lean`: liveness of the chain, after AMEP 0.3.9 §5.12 (I6, I7):
     signed revocations and statuses, effect times as well as the call's, the
-    propagation window, and the clocks of different operators. Two extensions,
-    off in AMEP's verdict: a status counts only if signed by the service the node
-    names (`standing`), and a stale, an unfetched and a failed-fetch status are
-    told apart (`statusReasons`). `pep_prevents`: if the packet's only revocation
-    evidence is the PEP's statuses, none revoked and each as of every action, the
-    verdict is neither violated (I6) nor unresolved (I7).
+    propagation window, the clocks of different operators (an order resting on
+    the default bound is held open within what the keys could still declare),
+    status dating against the skews, the root grantor's standing (§5.12.4), and,
+    new in 0.3.9, standing to revoke (§5.12.5: a revocation or status counts only
+    from a key the target or the key set names, or one controlled by a grantor
+    on the chain or by the root principal), standing required by the key set, a
+    body's record signed by a group against its threshold (§12.5.2), and lookup
+    records that never satisfy rule 3 (§5.12.6). Must-staple and revocation logs
+    are not modelled.
+    The verdict follows the verifier's step order, with deferred findings
+    (`findings`, `settle`). Two extensions, off in AMEP's verdict: a status counts
+    only if signed by the service the node names (`statusService`), and a stale,
+    an unfetched and a failed-fetch status are told apart (`statusReasons`).
+    `pep_prevents`: if the packet's only revocation evidence is the PEP's
+    statuses, none revoked, each from a signer with standing and fresh for every
+    action, the verdict is neither violated (I6) nor unresolved (I7). `honest_no_I6`: if every reported
+    time is within its key's declared skew, each action is at most `L` after a
+    revocation in true time, and the node's window exceeds `L + 2(ε_revoker +
+    ε_actor)`, the verdict is neither violated nor unresolved on I6.
   - `RevocationVectors.lean`: 40 of AMEP's conformance vectors at 9c4f4a3
     (all 14 I6 vectors, and the I7, I2-on-the-same-clocks and positive ones that
     bear on liveness), hand-translated; each `#guard` checks the expected
     outcome. The 16 excluded, and why, are listed in the file.
   - `AmepJson.lean` and `lake exe amep-vectors <amep-checkout>`: the
     mechanical check. Decodes AMEP's vector files into the revocation model,
-    runs the verdict on each vector `vectors/scope.tsv` puts in scope (45 at
-    9c4f4a3: the 40 above and five validity-window vectors), compares it with the
-    vector's own `expect`, and checks each hand translation against the decoded
-    packet. Signatures are not verified (an object with a `proof` counts as
-    signed); times may be numbers or RFC 3339. To get the vectors at the pin:
-    `git -C <amep> archive 9c4f4a3 vectors | tar -x -C <dir>`.
-  - `vectors/scope.tsv`: all 350 of AMEP's vectors at 9c4f4a3, sorted against
-    the model with a reason each: 101 in scope, 127 partly (the verdict turns on
-    a detail the model abstracts), 122 out. The 45 run are the revocation
-    fragment; the other 56 in scope wait on an AMEP-shaped check for their
+    runs the verdict on each vector `vectors/scope.tsv` puts in scope (92 at
+    v0.3.9: the 40 above, five validity-window vectors, 25 new in 0.3.8 on the
+    default bound's reach, status dating and the root grantor's standing, 21 new
+    in 0.3.9 on standing to revoke, groups, standing required by the key set and
+    lookup records, and the unversioned standing vector now that `amep_version`
+    is read), compares it with the vector's own `expect`, and checks each hand
+    translation against the decoded packet: 92 of 92 agree. Signatures are not
+    verified (an object with a `proof` counts as signed); times may be numbers or
+    RFC 3339. To get the vectors at the pin: `git -C <amep> archive v0.3.9 vectors
+    | tar -x -C <dir>`.
+  - `HiringRun.lean`: the hiring flow as a run. A machine whose events are
+    m-1, d-1, revocations, B's invocations and the performers' executions; its
+    PEP decides each invocation with the chain checks and the act's goal. Runs
+    can have no PEP (a subverted B). `evidence` maps a trace to the AMEP packet it
+    leaves (chain, invocations, effects, revocations; facts and the other
+    extensions not yet), and the packet is decoded with `AmepJson` and judged by
+    the revocation model: the correct run is preserved; d-1 revoked before the
+    booking is refused by the PEP (preserved), and with no PEP is `violated`
+    (I6); d-1 revoked between the call and T's execution is `violated` (I6) on one
+    shared clock with every party honest. With per-key clocks: unresolved (I6)
+    when the keys are different operators' and no window is declared, and
+    preserved `within_window` with a window over `L + 2(ε + ε)`; the bound is
+    tight (a window of exactly that is unresolved). `pep_latency_order`: with the
+    PEP on and T executing within `L` of the call, in every run whose times do
+    not run backwards, every forwarded call is no later than any revocation of
+    its chain and every execution at most `L` after it. The packets were signed
+    with the group's test-key derivation and run through AMEP's Python and npm
+    verifiers at 0.3.7, 0.3.8 and 0.3.9: all six agree with the model on every
+    invocation. Who may sign a delegation (strict X15 under X13: the key
+    resolves to the parent's holder or the root principal) and who may act
+    (X16) are in the PEP, and `pep_calls_ok` proves them of every forwarded call
+    in every run. d-1 signed by H or A is allowed; by B, by Acme's issuing key
+    (m-1's `issuer`) or by the folder's `issuer-1` (no controller) refused. AMEP
+    0.3.8 agrees on B (`violated` I1) and admits the other two (§5.5 rule 1
+    admits the root issuer, and skips keys with no controller): the open point
+    for the meeting, set out in the file. With `Deployment.gate` the PEP records
+    its decisions, bound to the call and chain (AMEP 0.3.9 §5.13.2), and a
+    `not_executed` statement for each refused call; AMEP still judges the
+    refused attempt's authority (`violated` I1 or I6 beside the deny). H has
+    standing to revoke d-1 under 0.3.9 (a guard checks the revocation counts); a
+    revocation signed by Acme's issuing key has none (Acme is m-1's `issuer` but
+    signed nothing on the chain), so 0.3.9 sets it aside and the executed booking
+    is preserved, while the run model's PEP still refuses it.
+  - `vectors/scope.tsv`: all 496 of AMEP's vectors at v0.3.9, sorted against
+    the model with a reason each: 152 in scope, 167 partly (the verdict turns on
+    a detail the model abstracts), 177 out. The 92 run are the revocation
+    fragment; the other 60 in scope wait on an AMEP-shaped check for their
     fragment (attenuation next).
   - `RevocationUseCase.lean`: the scenario's m-1 and d-1 with status services.
     A status as of the call is stale for T's later booking; revoking m-1 between
