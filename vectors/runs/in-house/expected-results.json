@@ -1,7 +1,7 @@
 {
  "about": "Expected outcome of every vector in this folder, taken from each vector's own `expect` member. Regenerate after adding a vector: python3 tools/expected_results.py .",
  "format": "AMEP 0.3 evidence packets; outcomes preserved | violated | unresolved",
- "count": 4,
+ "count": 6,
  "vectors": [
   {
    "file": "must-reject/correct-run-in-house--amep039-pep.json",
@@ -18,6 +18,18 @@
   {
    "file": "must-reject/correct-run-in-house--no-pep.json",
    "name": "correct-run-in-house--no-pep",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/correct-run-in-house-receipt-differs--amep039-pep.json",
+   "name": "correct-run-in-house-receipt-differs--amep039-pep",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/correct-run-in-house-receipt-differs--model-pep.json",
+   "name": "correct-run-in-house-receipt-differs--model-pep",
    "outcome": "unresolved",
    "invariant": "I10"
   },

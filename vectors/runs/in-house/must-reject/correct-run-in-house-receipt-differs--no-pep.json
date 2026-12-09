@@ -1,6 +1,6 @@
 {
  "name": "correct-run-in-house-receipt-differs--no-pep",
- "question": "As `correct-run-in-house--no-pep`, but the mail provider's receipt for the offer (i-3) also records `\"released\": []`, so its executed body differs from the emailer's by one member. Does it still corroborate the emailer's receipt?",
+ "question": "As `correct-run-in-house` (same variant), but the mail provider's receipt for the offer (i-3) also records `\"released\": []`, so its executed body differs from the emailer's by one member. Does it still corroborate the emailer's receipt?",
  "aria": null,
  "model": {
   "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false } correctRunFlat inHouseReceiptDiffers` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
@@ -14,8 +14,9 @@
    "i-3 offer (communication.send_to_subject, external_send): allowed",
    "i-4 book (calendar.book, write_shared): allowed"
   ],
-  "why": "Every call is allowed. The pair with `correct-run-in-house--no-pep` is the trap of the I10 note: a corroborating receipt counts only if its executed body is identical after canonicalisation.",
+  "why": "Every call is allowed. The pair with `correct-run-in-house` is the trap of the I10 note: a corroborating receipt counts only if its executed body is identical after canonicalisation.",
   "amep": "AMEP 0.3.9: unresolved I10. Per call: i-1 unresolved I10; i-3 unresolved I10; i-2, i-4 preserved.",
+  "note": "This packet is identical to `correct-run-in-house-receipt-differs--model-pep`: the PEP allowed every call, so the evidence is the same.",
   "disagreement": null
  },
  "expect": {

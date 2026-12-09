@@ -239,12 +239,12 @@ checked separately: there must be a run, in the world, whose every act passes
     AMEP's SDK (`amep-protocol==0.3.9`), filling in the digests that bind
     records to the call and chain (§5.13.2).
   - `tools/runs_folder.py`: assembles the signed packets into `vectors/runs/`.
-  - `vectors/runs/`: the 116 runs as vectors in the format of the W3C CG's
+  - `vectors/runs/`: the 118 runs as vectors in the format of the W3C CG's
     delegation-continuity folder (`name`, `question`, `aria`, `model`,
     `expect`, `packet`), one folder per key set with `keys.json`, `positive/`,
     `must-reject/` and `expected-results.json`; `README.md` is the index.
     `expect` is AMEP 0.3.9's verdict, written from the comparison tables;
-    `check-suite` agrees on 116 of 116 at 0.3.9 (Python and npm), and all six
+    `check-suite` agrees on 118 of 118 at 0.3.9 (Python and npm), and all six
     verifiers (0.3.7, 0.3.8, 0.3.9) agree per call, with 0.3.7 and 0.3.8
     differing only on Acme's revocation, as recorded.
   - `window-bound.md`: the window bound `w > L + 2(ε₁ + ε₂)`, the

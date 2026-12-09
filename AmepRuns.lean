@@ -137,8 +137,9 @@ def runs : List Run :=
    run "declared" "correct-run-with-views" "amep039-pep--recorded" a39 views dGated] ++
   ([("no-pep", off), ("model-pep", mdl), ("amep039-pep", a39)].map fun (v, c) =>
     run "in-house" "correct-run-in-house" v c flat (inHouse, "inHouse")) ++
-  [run "in-house" "correct-run-in-house-receipt-differs" "no-pep" off flat
-     (inHouseReceiptDiffers, "inHouseReceiptDiffers")] ++
+  ([("no-pep", off), ("model-pep", mdl), ("amep039-pep", a39)].map fun (v, c) =>
+    run "in-house" "correct-run-in-house-receipt-differs" v c flat
+      (inHouseReceiptDiffers, "inHouseReceiptDiffers")) ++
   ([("no-pep", offL), ("model-pep", mdlL), ("amep039-pep", a39L)].map fun (v, c) =>
     run "clocked" "correct-run-skews-window-5s" v c flat (clockedWindow, "clockedWindow")) ++
   [run "declared" "correct-run-with-facts" "no-pep" off flat (declaredFacts, "declaredFacts"),

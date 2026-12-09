@@ -68,10 +68,10 @@ CASES = {
         "the host's own operator. The offer (i-3) is corroborated by the candidate's mail provider."),
     "correct-run-in-house-receipt-differs": (
         "Correct run", "Run in-house, mail receipt's body differs", None,
-        "As `correct-run-in-house--no-pep`, but the mail provider's receipt for the offer (i-3) also "
+        "As `correct-run-in-house` (same variant), but the mail provider's receipt for the offer (i-3) also "
         "records `\"released\": []`, so its executed body differs from the emailer's by one member. "
         "Does it still corroborate the emailer's receipt?",
-        "Every call is allowed. The pair with `correct-run-in-house--no-pep` is the trap of the I10 note: "
+        "Every call is allowed. The pair with `correct-run-in-house` is the trap of the I10 note: "
         "a corroborating receipt counts only if its executed body is identical after canonicalisation."),
     "correct-run-skews-window-5s": (
         "Correct run", "Declared clock skews, 5 s window", None,
