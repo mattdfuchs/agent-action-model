@@ -1,0 +1,146 @@
+{
+ "issuer-1": {
+  "roles": [
+   "issuer",
+   "approver"
+  ],
+  "kid": "issuer-1",
+  "alg": "Ed25519",
+  "x": "f10ab371f310e425f6fd490914900d91dcbf0f8f9092b97a5b54db03fd159cfd"
+ },
+ "host-1": {
+  "kid": "host-1",
+  "alg": "Ed25519",
+  "x": "a47b0cbe987f84a9fe8cbd26c70ecd88af027be1bb6b3d238afc46deb644b24e",
+  "roles": [
+   "host"
+  ]
+ },
+ "observer-1": {
+  "kid": "observer-1",
+  "alg": "Ed25519",
+  "x": "0b9e3158bf50c36b257b0b765958ab985c83b568abb3b56e2ae990b666b2663f",
+  "roles": [
+   "observer"
+  ]
+ },
+ "aria-hiring-agent-host": {
+  "roles": [
+   "host"
+  ],
+  "operator": "did:aria:acme.example:org",
+  "kid": "aria-hiring-agent-host",
+  "controller": "did:aria:acme.example:hiring-agent",
+  "alg": "Ed25519",
+  "x": "65c6daad0dd6a02fe814937528baf5b0dff641fbe36ff23f168ad34cf34adebc"
+ },
+ "aria-scheduling-agent-host": {
+  "roles": [
+   "host"
+  ],
+  "operator": "did:aria:acme.example:org",
+  "kid": "aria-scheduling-agent-host",
+  "controller": "did:aria:acme.example:scheduling-agent",
+  "alg": "Ed25519",
+  "x": "cebb424c1ace64ce8b414725ecc341f3b132d0d2f7d8e3fea2020fca1cca151d"
+ },
+ "aria-reminder-agent-host": {
+  "kid": "aria-reminder-agent-host",
+  "alg": "Ed25519",
+  "x": "086c3be2574497cd40d0c707dad2274dbd808e220d32b9299dce38021560de13",
+  "roles": [
+   "host"
+  ],
+  "operator": "did:aria:acme.example:org",
+  "controller": "did:aria:acme.example:reminder-agent"
+ },
+ "aria-mail-provider": {
+  "kid": "aria-mail-provider",
+  "alg": "Ed25519",
+  "x": "4d831cb2688b94a339dd127fa3cb08a4dbbf89ad2acc3a4dc70804855b183677",
+  "roles": [
+   "observer"
+  ],
+  "operator": "did:aria:mail.example:org",
+  "controller": "service:mail.example"
+ },
+ "aria-acme-mail-relay": {
+  "kid": "aria-acme-mail-relay",
+  "alg": "Ed25519",
+  "x": "0d741c4f722e3b50191e7ec2bb842168f53539e78a4af0bf83e48f25671f3d38",
+  "roles": [
+   "observer"
+  ],
+  "operator": "did:aria:acme.example:org",
+  "controller": "service:relay.acme.example"
+ },
+ "aria-calendar-service": {
+  "roles": [
+   "observer"
+  ],
+  "operator": "did:aria:calendar-saas.example:org",
+  "kid": "aria-calendar-service",
+  "controller": "service:calendar.acme.example",
+  "alg": "Ed25519",
+  "x": "16127fa7b37039c0e2612169e9b977038c7528c50bef2e59e9b302c7daa86b68"
+ },
+ "hr-lead": {
+  "roles": [
+   "issuer"
+  ],
+  "kid": "hr-lead",
+  "controller": "did:web:acme.example:people:hr-lead",
+  "alg": "Ed25519",
+  "x": "ad70b13104ea53adb29c0aec4b9499e0423ddc3d1357f6221e314534265450bf"
+ },
+ "aria-hris-service": {
+  "roles": [
+   "observer"
+  ],
+  "operator": "did:aria:hris-saas.example:org",
+  "kid": "aria-hris-service",
+  "controller": "service:hris.acme.example",
+  "alg": "Ed25519",
+  "x": "151ba5706e20d8892e0fa67b23b1a9ba6d901a1b04fbd9dd0ac70c99b260cdc7"
+ },
+ "aria-emailer-service": {
+  "roles": [
+   "observer"
+  ],
+  "operator": "did:aria:mail-saas.example:org",
+  "kid": "aria-emailer-service",
+  "controller": "service:comm.acme.example",
+  "alg": "Ed25519",
+  "x": "e35fdb6ec94d560c13d8c236a0de88025ccb43bed2c993612c8dfc93bf16c3e4"
+ },
+ "aria-ats-service": {
+  "roles": [
+   "observer"
+  ],
+  "operator": "did:aria:ats-saas.example:org",
+  "kid": "aria-ats-service",
+  "controller": "service:ats.acme.example",
+  "alg": "Ed25519",
+  "x": "075296aafd362d42c8093e74a9ce97310b55dbba81408d5a52e803c89a8034d5"
+ },
+ "aria-acme-issuer": {
+  "roles": [
+   "issuer"
+  ],
+  "operator": "did:aria:acme.example:org",
+  "kid": "aria-acme-issuer",
+  "controller": "did:aria:acme.example:org",
+  "alg": "Ed25519",
+  "x": "0bf259f64fd3b78cc1d659d20b526b1171d7c71aa643c10999e7762ea99c9b33"
+ },
+ "aria-acme-gateway": {
+  "roles": [
+   "observer"
+  ],
+  "operator": "did:aria:acme.example:org",
+  "kid": "aria-acme-gateway",
+  "controller": "service:gateway.acme.example",
+  "alg": "Ed25519",
+  "x": "695fb066c6a7af3a257e769fd1899c4f87fd4000d9f39dca742ff87bbad47998"
+ }
+}

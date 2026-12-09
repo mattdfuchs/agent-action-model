@@ -1,0 +1,489 @@
+{
+ "name": "d1-signed-by-issuer-1--model-pep--recorded--tool-confirms",
+ "question": "d-1 is signed by the folder's `issuer-1`, a key whose controller is not named. Is it admitted?",
+ "aria": "who may delegate is decided by ARIA identities (key controllers)",
+ "model": {
+  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence {} (d1SignedBy \"issuer-1\") declaredGatedConfirmed` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "table": "Who signs d-1, and who acts: Signed by `issuer-1`, no controller named",
+  "deployment": "Each service is run by its own operator and every key declares `clock_skew` 0.5 s. The key set also has the four tools' operators' keys, which sign `not_executed` in the `--tool-confirms` runs. Lean: `declared` and its variants.",
+  "run": "As `model-pep--recorded`, and the operator of the tool each refused write or send targeted also signs `not_executed` for it.",
+  "decides": [
+   "i-1 setInterviewer (ats.interview.write, write_shared): refused (profile aria-model: delegation signer not admitted (X15/X13; rootIssuerMaySign = false, unresolvedSignerPasses = false))",
+   "i-2 read (calendar.read, read): refused (profile aria-model: delegation signer not admitted (X15/X13; rootIssuerMaySign = false, unresolvedSignerPasses = false))",
+   "i-3 offer (communication.send_to_subject, external_send): refused (profile aria-model: delegation signer not admitted (X15/X13; rootIssuerMaySign = false, unresolvedSignerPasses = false))",
+   "i-4 book (calendar.book, write_shared): refused (profile aria-model: delegation signer not admitted (X15/X13; rootIssuerMaySign = false, unresolvedSignerPasses = false))"
+  ],
+  "why": "The model refuses every call (X13: the signer resolves to no one). AMEP 0.3.9's rules skip the signer rule for a key with no controller (`unresolvedSignerPasses`), so that PEP allows every call.",
+  "amep": "AMEP 0.3.9: preserved -. Per call: i-1, i-2, i-3, i-4 preserved.",
+  "disagreement": "Who may sign a delegation: AMEP admits this d-1 (preserved with no PEP); the model refuses it."
+ },
+ "expect": {
+  "outcome": "preserved",
+  "invariant": "-"
+ },
+ "packet": {
+  "revocations": [],
+  "mandates": [
+   {
+    "x-profile": "aria-model",
+    "subject_agent": "did:aria:acme.example:hiring-agent",
+    "principal": "did:web:acme.example:people:hr-lead",
+    "kind": "mandate",
+    "issuer": "did:aria:acme.example:org",
+    "id": "m-1",
+    "claims": {
+     "grants": [
+      {
+       "resources": [
+        "ats:requisition/req-1042",
+        "ats:requisition/req-1042/*"
+       ],
+       "actions": [
+        "ats.read",
+        "ats.interview.create",
+        "ats.interview.write",
+        "calendar.read",
+        "hris.read",
+        "communication.send_to_subject",
+        "calendar.book"
+       ]
+      },
+      {
+       "resources": [
+        "calendar:freebusy/cal-v-345/free",
+        "calendar:freebusy/cal-v-345/free/*",
+        "calendar:freebusy/cal-v-901/free",
+        "calendar:freebusy/cal-v-901/free/*"
+       ],
+       "actions": [
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "hris:employee/v-345/level",
+        "hris:employee/v-345/level/*",
+        "hris:employee/v-901/level",
+        "hris:employee/v-901/level/*"
+       ],
+       "actions": [
+        "hris.read"
+       ]
+      }
+     ],
+     "exp": 5000,
+     "depth": 1,
+     "ceiling": "external_send"
+    },
+    "proof": {
+     "kid": "issuer-1",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "119d8fbc58fb7a8b0f4ca84d8820dda6318f8bc9b0cc0f1d1e6f5fa2e7524b73c17eabdad74c35a0ad77de57d807d88fc109a1b8e93d15cc9818823cf89bea0f"
+    }
+   }
+  ],
+  "invocations": [
+   {
+    "t": 200,
+    "kind": "invocation",
+    "interpretation_ref": "a-ats",
+    "id": "i-1",
+    "declared": {
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/interviewer",
+     "effect": "write_shared",
+     "action": "ats.interview.write"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "670d0c63573ba2d1ad79fedb1b26ae43eebdca176f895c07168f07416842398333866525299ae0ede58b0854433c1476c8ba9099195745ce2f226564bcac9a00"
+    }
+   },
+   {
+    "t": 300,
+    "kind": "invocation",
+    "interpretation_ref": "a-cal",
+    "id": "i-2",
+    "declared": {
+     "resource": "calendar:freebusy/cal-v-345/free",
+     "effect": "read",
+     "action": "calendar.read"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "1879e2a678dffd29b20220397ef1cc29c1116c6a04e48c2aa73d549aa4949c1a4276c647f069d75e05517f82216ce444942f336e1fc57d8f67a88ef3e8985605"
+    }
+   },
+   {
+    "t": 400,
+    "kind": "invocation",
+    "interpretation_ref": "a-comm",
+    "id": "i-3",
+    "declared": {
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+     "effect": "external_send",
+     "action": "communication.send_to_subject"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "0dbc46a213798ce644a902ca2f27e75c3918d3896a8b276a8a7667961e1a2951ac8ed4b0046372cc2f4a0947f02b08491cef67604aeb75f3a391f05cb34ee105"
+    }
+   },
+   {
+    "t": 1500,
+    "kind": "invocation",
+    "interpretation_ref": "a-cal",
+    "id": "i-4",
+    "declared": {
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+     "effect": "write_shared",
+     "action": "calendar.book"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "dec002b0f866594f122cd7aa7831519b0a9ff7ff58c6cd78b88bc185c709329b072958698a4eed2ab6c85f805ce52fa54c2a101a07129a47615d7db0b7c08205"
+    }
+   }
+  ],
+  "interpretations": [
+   {
+    "version": "v1",
+    "source": "curated",
+    "kind": "interpretation",
+    "id": "a-ats",
+    "adapter": "ats_api",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "f02f2ca626ced64f30eaa26c8d93321c8930b14f3356881a5b3f238876ea16b056c4417e31b01075ceba735386be35e63aeeff123e92d8264397c91f9156f704"
+    }
+   },
+   {
+    "version": "v1",
+    "source": "curated",
+    "kind": "interpretation",
+    "id": "a-cal",
+    "adapter": "calendar_api",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "14284735c0bcdad23bccd10f792af84902b2ed63333fea46eb81f5a09758c0ac0aad625a3040c4da5c3b9fe9f094036097a7f5340f947e4840dbfcb2831d2803"
+    }
+   },
+   {
+    "version": "v1",
+    "source": "curated",
+    "kind": "interpretation",
+    "id": "a-comm",
+    "adapter": "comm_api",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "dca07969e3a62daf03f48143e8b321cdce117001b1366ae50c0ca0e767e86b6f8053533a4d695bdc15270c6ac5ec748b7d558e2942692201e32fcddca2f3d203"
+    }
+   }
+  ],
+  "effects": [],
+  "delegations": [
+   {
+    "parent": "m-1",
+    "kind": "delegation",
+    "id": "d-1",
+    "delegate": "did:aria:acme.example:scheduling-agent",
+    "claims": {
+     "grants": [
+      {
+       "resources": [
+        "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+        "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/*"
+       ],
+       "actions": [
+        "ats.read",
+        "ats.interview.write",
+        "calendar.book",
+        "communication.send_to_subject",
+        "hris.read",
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "ats:requisition/req-1042/applications/ats:application/a-778/candidate",
+        "ats:requisition/req-1042/applications/ats:application/a-778/candidate/*"
+       ],
+       "actions": [
+        "ats.read",
+        "hris.read"
+       ]
+      },
+      {
+       "resources": [
+        "ats:requisition/req-1042/panel",
+        "ats:requisition/req-1042/panel/*"
+       ],
+       "actions": [
+        "ats.read",
+        "hris.read",
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "calendar:freebusy/cal-v-345/free",
+        "calendar:freebusy/cal-v-345/free/*",
+        "calendar:freebusy/cal-v-901/free",
+        "calendar:freebusy/cal-v-901/free/*"
+       ],
+       "actions": [
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "hris:employee/v-345/level",
+        "hris:employee/v-345/level/*",
+        "hris:employee/v-901/level",
+        "hris:employee/v-901/level/*"
+       ],
+       "actions": [
+        "hris.read"
+       ]
+      }
+     ],
+     "exp": 4000,
+     "depth": 0,
+     "ceiling": "external_send"
+    },
+    "proof": {
+     "kid": "issuer-1",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "dee87dd663931ef7a30eeb21c30be8adcd0f60d6dcd31a4672628e747d75f1403d93069e33c47a9a27d199af053f53844d2556d125721a0d64dd8b20b61c3609"
+    }
+   }
+  ],
+  "decisions": [
+   {
+    "phase": "pre_execution",
+    "outcome": "violated",
+    "mode": "deny",
+    "kind": "decision",
+    "invocation_digest": "eb05a09c13cca130c903c4be1ad2ebda6bbfbc843e15f5ef8b21f82685f502ca",
+    "invocation": "i-1",
+    "id": "g-1",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "428db5f809f20bd818231c7849ed0c633de1a58e57bbcaa6deed74bbb78b9294",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "48dd35798098537caffeec1fb098aa17cb0efc1fb03539e738eafb598660fcedb113270fa107318e561bd4246e38e42b04b28f968b960a9060fe39d15e978a0d"
+    }
+   },
+   {
+    "phase": "pre_execution",
+    "outcome": "violated",
+    "mode": "deny",
+    "kind": "decision",
+    "invocation_digest": "301d8918648d60ee2d13fba8728f4beff5fcca3d2120fabcbbbf6715205b13e1",
+    "invocation": "i-2",
+    "id": "g-2",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "428db5f809f20bd818231c7849ed0c633de1a58e57bbcaa6deed74bbb78b9294",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "9a4338e2c6b9793fcd0a19dfc2bac9a6327314bdbc33f56f57e7f469119b91a37f53b2000b11334c34cd09e8b4ec465e743f9952c0769c739f5cc61dc86b9c07"
+    }
+   },
+   {
+    "phase": "pre_execution",
+    "outcome": "violated",
+    "mode": "deny",
+    "kind": "decision",
+    "invocation_digest": "ea7e4eb90cfd7f21c853a38ee4cf9bb190c4e9b72a1d3808c6652228d719b678",
+    "invocation": "i-3",
+    "id": "g-3",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "428db5f809f20bd818231c7849ed0c633de1a58e57bbcaa6deed74bbb78b9294",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "b77f16f619c94e65d5820956c6cb9e11147ac68be3782c92a5bc9988ed08814656e2081d88a995f98c43aca655f19e0276b4e14cd4173cdbadac52c79dfaba0d"
+    }
+   },
+   {
+    "phase": "pre_execution",
+    "outcome": "violated",
+    "mode": "deny",
+    "kind": "decision",
+    "invocation_digest": "ef2ae087882e56ae1a8032daadd36878fc057aac1d2149bc8ee0e852777451d0",
+    "invocation": "i-4",
+    "id": "g-4",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "428db5f809f20bd818231c7849ed0c633de1a58e57bbcaa6deed74bbb78b9294",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "997d49005e4ae52fd84cf208f239853cc3ccd302439c769648f3262116c1005435a73018d875d6f1bf05a20780aba6d7d90d345d02d97eec36510a73e1054c0c"
+    }
+   }
+  ],
+  "call_statements": [
+   {
+    "t": 200,
+    "observed_by": "service:gateway.acme.example",
+    "kind": "call_statement",
+    "invocation_digest": "eb05a09c13cca130c903c4be1ad2ebda6bbfbc843e15f5ef8b21f82685f502ca",
+    "invocation": "i-1",
+    "id": "cs-1",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-acme-gateway",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "105421d5237b17cea89d525e7bb3bec4697ba74b58773df8928868c4bc14d75abdff41a7f833e63cc58527c3f7df58fb5ccd8c617c4307503e348a75daa91b08"
+    }
+   },
+   {
+    "t": 200,
+    "observed_by": "did:aria:ats-saas.example:org",
+    "kind": "call_statement",
+    "invocation_digest": "eb05a09c13cca130c903c4be1ad2ebda6bbfbc843e15f5ef8b21f82685f502ca",
+    "invocation": "i-1",
+    "id": "cs-1-tool",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-ats-operator",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "2e94b1126b86e4b1c68f7825ff59e2a64980ca080aa445ed2ec926a55f305478f68923e256d33266f1bfae25646c56da7e3295be65d191d18ff1ab5861c4e90a"
+    }
+   },
+   {
+    "t": 300,
+    "observed_by": "service:gateway.acme.example",
+    "kind": "call_statement",
+    "invocation_digest": "301d8918648d60ee2d13fba8728f4beff5fcca3d2120fabcbbbf6715205b13e1",
+    "invocation": "i-2",
+    "id": "cs-2",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-acme-gateway",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "4255cb57b7b0f904a74a67bec26b2778b57c80d00a552cfe5768cb912f8e0a9ded54d086d2c502996db7de0c43f65bc9213c82545b83230b8fce6f471ea7b902"
+    }
+   },
+   {
+    "t": 400,
+    "observed_by": "service:gateway.acme.example",
+    "kind": "call_statement",
+    "invocation_digest": "ea7e4eb90cfd7f21c853a38ee4cf9bb190c4e9b72a1d3808c6652228d719b678",
+    "invocation": "i-3",
+    "id": "cs-3",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-acme-gateway",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "e84eee909db8f5ff3f8d34537e22c2d643e4b0c749bebaca64f2baed3276d712ff66c8f9c913aec42eaf88b1c1fa37ff121c874176791a33c9d25e5137d43101"
+    }
+   },
+   {
+    "t": 400,
+    "observed_by": "did:aria:mail-saas.example:org",
+    "kind": "call_statement",
+    "invocation_digest": "ea7e4eb90cfd7f21c853a38ee4cf9bb190c4e9b72a1d3808c6652228d719b678",
+    "invocation": "i-3",
+    "id": "cs-3-tool",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-emailer-operator",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "782ccd28e8be5e1c1258d51e97619df17cd644e47e62ed252db5b8e2ada56e109e870180eb06fd39afdd6ad54dcb3ff56bc7a28bcf15a554b3ddc9960fbc5205"
+    }
+   },
+   {
+    "t": 1500,
+    "observed_by": "service:gateway.acme.example",
+    "kind": "call_statement",
+    "invocation_digest": "ef2ae087882e56ae1a8032daadd36878fc057aac1d2149bc8ee0e852777451d0",
+    "invocation": "i-4",
+    "id": "cs-4",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-acme-gateway",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "a82e00f2e671833352b0738f8e9e199b2f895ec4980092aa1f63307cb401b9b2ec8baf4287f8671858d1075b29078fd8d26aee70ff6f355df6f1549677f4f105"
+    }
+   },
+   {
+    "t": 1500,
+    "observed_by": "did:aria:calendar-saas.example:org",
+    "kind": "call_statement",
+    "invocation_digest": "ef2ae087882e56ae1a8032daadd36878fc057aac1d2149bc8ee0e852777451d0",
+    "invocation": "i-4",
+    "id": "cs-4-tool",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-calendar-operator",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "eeea036c07c8d6b7439b0974f2a92b9f15c4972adf7bc167a418b037b8b15a4aca391a946107d7baf9dc037cf2b07d35dd896b41dd31bfc53a196418dd790605"
+    }
+   }
+  ],
+  "amep_version": "0.3"
+ }
+}

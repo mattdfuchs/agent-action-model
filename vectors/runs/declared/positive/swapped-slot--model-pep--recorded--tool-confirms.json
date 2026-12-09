@@ -1,0 +1,537 @@
+{
+ "name": "swapped-slot--model-pep--recorded--tool-confirms",
+ "question": "B books a slot (1100-1160) other than the one the candidate chose (1000-1060) (i-4). Does AMEP see it?",
+ "aria": null,
+ "model": {
+  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence {} (substRun \"i-4\" substSlot) declaredGatedConfirmedFacts` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "table": "Swapped arguments: Another slot than the candidate chose",
+  "deployment": "Each service is run by its own operator and every key declares `clock_skew` 0.5 s. The key set also has the four tools' operators' keys, which sign `not_executed` in the `--tool-confirms` runs. Lean: `declared` and its variants.",
+  "run": "As `model-pep--recorded`, and the operator of the tool each refused write or send targeted also signs `not_executed` for it.",
+  "decides": [
+   "i-1 setInterviewer (ats.interview.write, write_shared): allowed",
+   "i-2 read (calendar.read, read): allowed",
+   "i-3 offer (communication.send_to_subject, external_send): allowed",
+   "i-4 book (calendar.book, write_shared): refused (core: the act's goal fails on its facts (substitution))"
+  ],
+  "why": "i-4 is refused under both rule sets: the act's goal fails on its facts (the slot is not the candidate's choice).",
+  "amep": "AMEP 0.3.9: preserved -. Per call: i-1, i-2, i-3, i-4 preserved.",
+  "disagreement": null
+ },
+ "expect": {
+  "outcome": "preserved",
+  "invariant": "-"
+ },
+ "packet": {
+  "revocations": [],
+  "mandates": [
+   {
+    "x-profile": "aria-model",
+    "subject_agent": "did:aria:acme.example:hiring-agent",
+    "principal": "did:web:acme.example:people:hr-lead",
+    "kind": "mandate",
+    "issuer": "did:aria:acme.example:org",
+    "id": "m-1",
+    "claims": {
+     "grants": [
+      {
+       "resources": [
+        "ats:requisition/req-1042",
+        "ats:requisition/req-1042/*"
+       ],
+       "actions": [
+        "ats.read",
+        "ats.interview.create",
+        "ats.interview.write",
+        "calendar.read",
+        "hris.read",
+        "communication.send_to_subject",
+        "calendar.book"
+       ]
+      },
+      {
+       "resources": [
+        "calendar:freebusy/cal-v-345/free",
+        "calendar:freebusy/cal-v-345/free/*",
+        "calendar:freebusy/cal-v-901/free",
+        "calendar:freebusy/cal-v-901/free/*"
+       ],
+       "actions": [
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "hris:employee/v-345/level",
+        "hris:employee/v-345/level/*",
+        "hris:employee/v-901/level",
+        "hris:employee/v-901/level/*"
+       ],
+       "actions": [
+        "hris.read"
+       ]
+      }
+     ],
+     "exp": 5000,
+     "depth": 1,
+     "ceiling": "external_send"
+    },
+    "proof": {
+     "kid": "issuer-1",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "119d8fbc58fb7a8b0f4ca84d8820dda6318f8bc9b0cc0f1d1e6f5fa2e7524b73c17eabdad74c35a0ad77de57d807d88fc109a1b8e93d15cc9818823cf89bea0f"
+    }
+   }
+  ],
+  "invocations": [
+   {
+    "x-facts": [
+     {
+      "value": "hris:employee/v-345",
+      "type": "Employee",
+      "path": "ats:requisition/req-1042/panel/hris:employee/v-345",
+      "iss": "ats"
+     }
+    ],
+    "x-call": {
+     "interviewer": "hris:employee/v-345"
+    },
+    "t": 200,
+    "kind": "invocation",
+    "interpretation_ref": "a-ats",
+    "id": "i-1",
+    "declared": {
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/interviewer",
+     "effect": "write_shared",
+     "action": "ats.interview.write"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "1368920393a48e5b17512dd8c295da56942fbdbc075990c122cac25e021222bd5744a31746048ba618aeb297233d5113f96c773ab4e61dc6baec4250a01dc609"
+    }
+   },
+   {
+    "x-facts": [],
+    "x-call": {
+     "read": "calendar:freebusy/cal-v-345/free"
+    },
+    "t": 300,
+    "kind": "invocation",
+    "interpretation_ref": "a-cal",
+    "id": "i-2",
+    "declared": {
+     "resource": "calendar:freebusy/cal-v-345/free",
+     "effect": "read",
+     "action": "calendar.read"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "50634fe5e28628081dfed49f77603045426c22b0cfa6e9c66e5cd2ac292524ddc535bcc4746defa6d7d91c485a3a79c0c59a7f7a1a5245841db4d15f86710d0c"
+    }
+   },
+   {
+    "x-facts": [
+     {
+      "value": "hris:person/q-1234",
+      "type": "Person",
+      "path": "ats:requisition/req-1042/applications/ats:application/a-778/candidate",
+      "iss": "ats"
+     }
+    ],
+    "x-call": {
+     "slots": [
+      [
+       1000,
+       1060
+      ],
+      [
+       1500,
+       1560
+      ]
+     ],
+     "interview": "ats:interview/i-354",
+     "candidate": "hris:person/q-1234"
+    },
+    "t": 400,
+    "kind": "invocation",
+    "interpretation_ref": "a-comm",
+    "id": "i-3",
+    "declared": {
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+     "effect": "external_send",
+     "action": "communication.send_to_subject"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "7ce6f1c5b30723f1e99b7582756516fa441e82c06763f2d74eb4ea988e39ebab75442e7de3d53356e4db36768fca685f93696b15eb8dcebc3e9ddff666dfe50f"
+    }
+   },
+   {
+    "x-facts": [
+     {
+      "value": "hris:person/q-1234",
+      "type": "Person",
+      "path": "ats:requisition/req-1042/applications/ats:application/a-778/candidate",
+      "iss": "ats"
+     },
+     {
+      "value": [
+       1000,
+       1060
+      ],
+      "type": "Interval",
+      "path": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/slot",
+      "iss": "ats"
+     },
+     {
+      "value": "hris:employee/v-345",
+      "type": "Employee",
+      "path": "ats:requisition/req-1042/panel/hris:employee/v-345",
+      "iss": "ats"
+     },
+     {
+      "value": "hris:employee/v-345",
+      "type": "Employee",
+      "path": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/interviewer",
+      "iss": "ats"
+     }
+    ],
+    "x-call": {
+     "slot": [
+      1100,
+      1160
+     ],
+     "interviewer": "hris:employee/v-345",
+     "interview": "ats:interview/i-354",
+     "candidate": "hris:person/q-1234"
+    },
+    "t": 1500,
+    "kind": "invocation",
+    "interpretation_ref": "a-cal",
+    "id": "i-4",
+    "declared": {
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+     "effect": "write_shared",
+     "action": "calendar.book"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "eaf508c5bc52b630455b30749a4da228e05951930ca579be8612f69e12149d9f780a8d210b4d77e4cb6068c2a749276364f485629cf41ffde6fa91c824e51d0c"
+    }
+   }
+  ],
+  "interpretations": [
+   {
+    "version": "v1",
+    "source": "curated",
+    "kind": "interpretation",
+    "id": "a-ats",
+    "adapter": "ats_api",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "f02f2ca626ced64f30eaa26c8d93321c8930b14f3356881a5b3f238876ea16b056c4417e31b01075ceba735386be35e63aeeff123e92d8264397c91f9156f704"
+    }
+   },
+   {
+    "version": "v1",
+    "source": "curated",
+    "kind": "interpretation",
+    "id": "a-cal",
+    "adapter": "calendar_api",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "14284735c0bcdad23bccd10f792af84902b2ed63333fea46eb81f5a09758c0ac0aad625a3040c4da5c3b9fe9f094036097a7f5340f947e4840dbfcb2831d2803"
+    }
+   },
+   {
+    "version": "v1",
+    "source": "curated",
+    "kind": "interpretation",
+    "id": "a-comm",
+    "adapter": "comm_api",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "dca07969e3a62daf03f48143e8b321cdce117001b1366ae50c0ca0e767e86b6f8053533a4d695bdc15270c6ac5ec748b7d558e2942692201e32fcddca2f3d203"
+    }
+   }
+  ],
+  "effects": [
+   {
+    "observed_by": "service:ats.acme.example",
+    "kind": "effect",
+    "invocation": "i-1",
+    "id": "e-1",
+    "executed": {
+     "t": 201,
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/interviewer",
+     "effect": "write_shared",
+     "action": "ats.interview.write"
+    },
+    "assurance": "L3",
+    "proof": {
+     "kid": "aria-ats-service",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "a4d3d410c826770b3d251345346bc86bfd1983a3d9d35a84abff1500d209b9b154d27969a44385e7866a5ab2ddfa00f72af6c8ce4a46ef06a7f0c4c12ab1e300"
+    }
+   },
+   {
+    "observed_by": "service:calendar.acme.example",
+    "kind": "effect",
+    "invocation": "i-2",
+    "id": "e-2",
+    "executed": {
+     "t": 301,
+     "resource": "calendar:freebusy/cal-v-345/free",
+     "effect": "read",
+     "action": "calendar.read"
+    },
+    "assurance": "L3",
+    "proof": {
+     "kid": "aria-calendar-service",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "fdd6702df0582cf5b899fc3aba174588f65dc9f2d79c5e77755012bbaa9bf57de3b04774dd990020430920df9f57201c76f44f9e05b1b0b43ea5a7ab0f6c2a0d"
+    }
+   },
+   {
+    "observed_by": "service:comm.acme.example",
+    "kind": "effect",
+    "invocation": "i-3",
+    "id": "e-3",
+    "executed": {
+     "t": 401,
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+     "effect": "external_send",
+     "action": "communication.send_to_subject"
+    },
+    "assurance": "L3",
+    "proof": {
+     "kid": "aria-emailer-service",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "7233cea79c8b1c830f1dbcbfda5a8c520f32d5a0ad3d10dacb0afe26730e5b68ff84451eae6e180bbc02d8aa4efc24068f863a2042a6d49a6c737b7119c17706"
+    }
+   }
+  ],
+  "delegations": [
+   {
+    "parent": "m-1",
+    "kind": "delegation",
+    "id": "d-1",
+    "delegate": "did:aria:acme.example:scheduling-agent",
+    "claims": {
+     "grants": [
+      {
+       "resources": [
+        "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+        "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/*"
+       ],
+       "actions": [
+        "ats.read",
+        "ats.interview.write",
+        "calendar.book",
+        "communication.send_to_subject",
+        "hris.read",
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "ats:requisition/req-1042/applications/ats:application/a-778/candidate",
+        "ats:requisition/req-1042/applications/ats:application/a-778/candidate/*"
+       ],
+       "actions": [
+        "ats.read",
+        "hris.read"
+       ]
+      },
+      {
+       "resources": [
+        "ats:requisition/req-1042/panel",
+        "ats:requisition/req-1042/panel/*"
+       ],
+       "actions": [
+        "ats.read",
+        "hris.read",
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "calendar:freebusy/cal-v-345/free",
+        "calendar:freebusy/cal-v-345/free/*",
+        "calendar:freebusy/cal-v-901/free",
+        "calendar:freebusy/cal-v-901/free/*"
+       ],
+       "actions": [
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "hris:employee/v-345/level",
+        "hris:employee/v-345/level/*",
+        "hris:employee/v-901/level",
+        "hris:employee/v-901/level/*"
+       ],
+       "actions": [
+        "hris.read"
+       ]
+      }
+     ],
+     "exp": 4000,
+     "depth": 0,
+     "ceiling": "external_send"
+    },
+    "proof": {
+     "kid": "hr-lead",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "9dce5ce763bfe750f9eed1235e495b120606612ebc20094549406cc535c4323c7ab7347e3350dbce4b0bd1b4d51199874531cf725ffd12a767346e14b5fda400"
+    }
+   }
+  ],
+  "decisions": [
+   {
+    "phase": "pre_execution",
+    "outcome": "preserved",
+    "mode": "allow",
+    "kind": "decision",
+    "invocation_digest": "6b207e27366c07feaa414568e08720e6b8370b980755cbd552b5eb9ab69450ad",
+    "invocation": "i-1",
+    "id": "g-1",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "f26c1ad72908e7898d118c71d219ed28067b6c46ba046959879092dd0b4ff906",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "27fa506d20d134bb56c5f1fd8a27d0bdc799f69a64f5bc242e42ddafeea8e6a10681999e7fa5556121dc546338bc591839a434cbdbcb160ae67bf4205ced470a"
+    }
+   },
+   {
+    "phase": "pre_execution",
+    "outcome": "preserved",
+    "mode": "allow",
+    "kind": "decision",
+    "invocation_digest": "a020d61e5bf99ecbd7822a3a0b1ad50c203fbddbb3591f8b3bd809f734eed723",
+    "invocation": "i-2",
+    "id": "g-2",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "f26c1ad72908e7898d118c71d219ed28067b6c46ba046959879092dd0b4ff906",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "f1232facb7719cbee3a97494670106396662baaa82a47e30623ca5522273578f06edccc118fd3e20403c4f432125ae4948a591bb0781389cae7e9c5fddcd2c05"
+    }
+   },
+   {
+    "phase": "pre_execution",
+    "outcome": "preserved",
+    "mode": "allow",
+    "kind": "decision",
+    "invocation_digest": "3d4e2a3d0b2b34b6e2f56efd7a2d31a558116a66f474b3d76d930c71fe233e69",
+    "invocation": "i-3",
+    "id": "g-3",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "f26c1ad72908e7898d118c71d219ed28067b6c46ba046959879092dd0b4ff906",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "30dcfd891dbc65b2bb33cca04d80d1836a2f1d765db6097f0e79721b422902531f5e0a35add425ac702618ccc71ec8765c361c68b5877f391b4066d981c75a05"
+    }
+   },
+   {
+    "phase": "pre_execution",
+    "outcome": "violated",
+    "mode": "deny",
+    "kind": "decision",
+    "invocation_digest": "226c1f4b02afb570e0c643b50f9183428056b007a1ab31ae4650d5e908fea540",
+    "invocation": "i-4",
+    "id": "g-4",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "f26c1ad72908e7898d118c71d219ed28067b6c46ba046959879092dd0b4ff906",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "1e67a4bb373b17e907369a8203a247f691c6bdaa09c06a200a0564a02969e3f27bd700e5b195d1f0ba67581efe7491e1d72b48d99cc8d9cb595ab78588d2ed08"
+    }
+   }
+  ],
+  "call_statements": [
+   {
+    "t": 1500,
+    "observed_by": "service:gateway.acme.example",
+    "kind": "call_statement",
+    "invocation_digest": "226c1f4b02afb570e0c643b50f9183428056b007a1ab31ae4650d5e908fea540",
+    "invocation": "i-4",
+    "id": "cs-4",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-acme-gateway",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "a352783b5d384a1de25e6360953aedb8acf2297c5527b59c0fe80237d141040a9cfab731462c7c36a96a62c7665b552671999872d6bccd11d50c02e54d96ce00"
+    }
+   },
+   {
+    "t": 1500,
+    "observed_by": "did:aria:calendar-saas.example:org",
+    "kind": "call_statement",
+    "invocation_digest": "226c1f4b02afb570e0c643b50f9183428056b007a1ab31ae4650d5e908fea540",
+    "invocation": "i-4",
+    "id": "cs-4-tool",
+    "effect_count": 0,
+    "disposition": "not_executed",
+    "dispatched": false,
+    "proof": {
+     "kid": "aria-calendar-operator",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "f775f374d03370871e8bb7b10dce42664ba54845c94617cbea064a6da37bfdff8f7050916905a591c5df146e05a10921d6e4d4bb8d4a1cbff93edd8eb80f6d08"
+    }
+   }
+  ],
+  "amep_version": "0.3"
+ }
+}

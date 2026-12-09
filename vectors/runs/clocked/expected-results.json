@@ -1,0 +1,145 @@
+{
+ "about": "Expected outcome of every vector in this folder, taken from each vector's own `expect` member. Regenerate after adding a vector: python3 tools/expected_results.py .",
+ "format": "AMEP 0.3 evidence packets; outcomes preserved | violated | unresolved",
+ "count": 23,
+ "vectors": [
+  {
+   "file": "positive/correct-run-skews-window-5s--amep039-pep.json",
+   "name": "correct-run-skews-window-5s--amep039-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run-skews-window-5s--model-pep.json",
+   "name": "correct-run-skews-window-5s--model-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run-skews-window-5s--no-pep.json",
+   "name": "correct-run-skews-window-5s--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-at-call-window-3.001s--amep039-pep--recorded.json",
+   "name": "revoked-at-call-window-3.001s--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-at-call-window-3.001s--amep039-pep.json",
+   "name": "revoked-at-call-window-3.001s--amep039-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-at-call-window-3.001s--model-pep--recorded.json",
+   "name": "revoked-at-call-window-3.001s--model-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-at-call-window-3.001s--model-pep.json",
+   "name": "revoked-at-call-window-3.001s--model-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-at-call-window-3.001s--no-pep.json",
+   "name": "revoked-at-call-window-3.001s--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-in-flight-skews-window-5s--amep039-pep--recorded.json",
+   "name": "revoked-in-flight-skews-window-5s--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-in-flight-skews-window-5s--amep039-pep.json",
+   "name": "revoked-in-flight-skews-window-5s--amep039-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-in-flight-skews-window-5s--model-pep--recorded.json",
+   "name": "revoked-in-flight-skews-window-5s--model-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-in-flight-skews-window-5s--model-pep.json",
+   "name": "revoked-in-flight-skews-window-5s--model-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/revoked-in-flight-skews-window-5s--no-pep.json",
+   "name": "revoked-in-flight-skews-window-5s--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "must-reject/revoked-at-call-window-3s--amep039-pep--recorded.json",
+   "name": "revoked-at-call-window-3s--amep039-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-at-call-window-3s--amep039-pep.json",
+   "name": "revoked-at-call-window-3s--amep039-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-at-call-window-3s--model-pep--recorded.json",
+   "name": "revoked-at-call-window-3s--model-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-at-call-window-3s--model-pep.json",
+   "name": "revoked-at-call-window-3s--model-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-at-call-window-3s--no-pep.json",
+   "name": "revoked-at-call-window-3s--no-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-skews-no-window--amep039-pep--recorded.json",
+   "name": "revoked-in-flight-skews-no-window--amep039-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-skews-no-window--amep039-pep.json",
+   "name": "revoked-in-flight-skews-no-window--amep039-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-skews-no-window--model-pep--recorded.json",
+   "name": "revoked-in-flight-skews-no-window--model-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-skews-no-window--model-pep.json",
+   "name": "revoked-in-flight-skews-no-window--model-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-skews-no-window--no-pep.json",
+   "name": "revoked-in-flight-skews-no-window--no-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  }
+ ]
+}

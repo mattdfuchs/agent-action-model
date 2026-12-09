@@ -1,0 +1,37 @@
+{
+ "about": "Expected outcome of every vector in this folder, taken from each vector's own `expect` member. Regenerate after adding a vector: python3 tools/expected_results.py .",
+ "format": "AMEP 0.3 evidence packets; outcomes preserved | violated | unresolved",
+ "count": 5,
+ "vectors": [
+  {
+   "file": "must-reject/revoked-in-flight-separate-operators--amep039-pep--recorded.json",
+   "name": "revoked-in-flight-separate-operators--amep039-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-separate-operators--amep039-pep.json",
+   "name": "revoked-in-flight-separate-operators--amep039-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-separate-operators--model-pep--recorded.json",
+   "name": "revoked-in-flight-separate-operators--model-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-separate-operators--model-pep.json",
+   "name": "revoked-in-flight-separate-operators--model-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight-separate-operators--no-pep.json",
+   "name": "revoked-in-flight-separate-operators--no-pep",
+   "outcome": "unresolved",
+   "invariant": "I6"
+  }
+ ]
+}

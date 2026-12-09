@@ -1,0 +1,85 @@
+{
+ "about": "Expected outcome of every vector in this folder, taken from each vector's own `expect` member. Regenerate after adding a vector: python3 tools/expected_results.py .",
+ "format": "AMEP 0.3 evidence packets; outcomes preserved | violated | unresolved",
+ "count": 13,
+ "vectors": [
+  {
+   "file": "positive/correct-run--amep039-pep.json",
+   "name": "correct-run--amep039-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run--model-pep.json",
+   "name": "correct-run--model-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run--no-pep.json",
+   "name": "correct-run--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/h-revokes-d1-with-views--amep039-pep.json",
+   "name": "h-revokes-d1-with-views--amep039-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "must-reject/correct-run-with-views--model-pep.json",
+   "name": "correct-run-with-views--model-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/correct-run-with-views--no-pep.json",
+   "name": "correct-run-with-views--no-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/h-revokes-d1-with-views--model-pep.json",
+   "name": "h-revokes-d1-with-views--model-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/h-revokes-d1-with-views--no-pep.json",
+   "name": "h-revokes-d1-with-views--no-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/revoked-in-flight--amep039-pep--recorded.json",
+   "name": "revoked-in-flight--amep039-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight--amep039-pep.json",
+   "name": "revoked-in-flight--amep039-pep",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight--model-pep--recorded.json",
+   "name": "revoked-in-flight--model-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight--model-pep.json",
+   "name": "revoked-in-flight--model-pep",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/revoked-in-flight--no-pep.json",
+   "name": "revoked-in-flight--no-pep",
+   "outcome": "violated",
+   "invariant": "I6"
+  }
+ ]
+}

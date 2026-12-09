@@ -1,0 +1,217 @@
+{
+ "name": "revoked-in-flight-skews-window-5s--model-pep--recorded",
+ "question": "The in-flight revocation, skews declared, and d-1 and m-1 declaring a 5 s window (> L + 2(0.5 + 0.5) = 3 s). Is the honest run preserved?",
+ "aria": null,
+ "model": {
+  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence withL revokedInFlight { clockedWindow with gate := true }` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "table": "Revocation: Same, skews declared, 5 s window",
+  "deployment": "As `separate-operators`, and every key declares `clock_skew` 0.5 s; the clocks are off by up to that. T's deadline is L = 1 s. Lean: `clocked`, `clockedWindow`, `worstClocks w`.",
+  "run": "The PEP with the model's choices, as a gate that records its decisions: an `allow` or `deny` decision per call, bound to the call and its chain (§5.13.2), and a `not_executed` statement for each refused call (§5.14), signed by Acme's gateway.",
+  "decides": [
+   "i-4 book (calendar.book, write_shared): allowed"
+  ],
+  "why": "Every call is allowed (as in `revoked-in-flight`). The window satisfies the bound of `Revocation.honest_no_I6`.",
+  "amep": "AMEP 0.3.9: preserved -. Per call: i-4 preserved.",
+  "disagreement": null
+ },
+ "expect": {
+  "outcome": "preserved",
+  "invariant": "-"
+ },
+ "packet": {
+  "revocations": [
+   {
+    "target": "d-1",
+    "t": 1500.6,
+    "kind": "revocation",
+    "proof": {
+     "kid": "hr-lead",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "f4b7d9f70d2b05795e76a737dd883272acf67a468755bd5ce604ac38e938632dd533490a3784ec450dfc005345033d94ddc13deeacb55b76cffcf3c14e10f80c"
+    }
+   }
+  ],
+  "mandates": [
+   {
+    "x-profile": "aria-model",
+    "subject_agent": "did:aria:acme.example:hiring-agent",
+    "revocation": {
+     "window": 5
+    },
+    "principal": "did:web:acme.example:people:hr-lead",
+    "kind": "mandate",
+    "issuer": "did:aria:acme.example:org",
+    "id": "m-1",
+    "claims": {
+     "grants": [
+      {
+       "resources": [
+        "ats:requisition/req-1042",
+        "ats:requisition/req-1042/*"
+       ],
+       "actions": [
+        "ats.read",
+        "ats.interview.create",
+        "ats.interview.write",
+        "calendar.read",
+        "hris.read",
+        "communication.send_to_subject",
+        "calendar.book"
+       ]
+      }
+     ],
+     "exp": 5000,
+     "depth": 1,
+     "ceiling": "external_send"
+    },
+    "proof": {
+     "kid": "issuer-1",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "9fa4a9d8e7682bcb23602eb23be048d3d7ca610d3445fe76dafb8b289126161953e1bfb9b4a85091ad4366a664d43e75dfd951f547f6158404bfac8289be9806"
+    }
+   }
+  ],
+  "invocations": [
+   {
+    "t": 1500.2,
+    "kind": "invocation",
+    "interpretation_ref": "a-cal",
+    "id": "i-4",
+    "declared": {
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+     "effect": "write_shared",
+     "action": "calendar.book"
+    },
+    "authority_ref": "d-1",
+    "actor": "did:aria:acme.example:scheduling-agent",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "a0851730800739d8ceb9ee079a4262f45b07908f6cb2f01697ce96aba14752b07419440f302744a5979e8b85c0bc5656ef6e740e5c4c124156d2626eeaacb208"
+    }
+   }
+  ],
+  "interpretations": [
+   {
+    "version": "v1",
+    "source": "curated",
+    "kind": "interpretation",
+    "id": "a-cal",
+    "adapter": "calendar_api",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "14284735c0bcdad23bccd10f792af84902b2ed63333fea46eb81f5a09758c0ac0aad625a3040c4da5c3b9fe9f094036097a7f5340f947e4840dbfcb2831d2803"
+    }
+   }
+  ],
+  "effects": [
+   {
+    "observed_by": "service:calendar.acme.example",
+    "kind": "effect",
+    "invocation": "i-4",
+    "id": "e-4",
+    "executed": {
+     "t": 1501.3,
+     "resource": "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+     "effect": "write_shared",
+     "action": "calendar.book"
+    },
+    "assurance": "L3",
+    "proof": {
+     "kid": "aria-calendar-service",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "f0dd718044574d2fb849401a1b403ff09a7177e17010c8bcd2e90c6809638f115633de74e29d82629d93c9b907ed9eb1c4e763658147a8a852766ca260f2ec02"
+    }
+   }
+  ],
+  "delegations": [
+   {
+    "revocation": {
+     "window": 5
+    },
+    "parent": "m-1",
+    "kind": "delegation",
+    "id": "d-1",
+    "delegate": "did:aria:acme.example:scheduling-agent",
+    "claims": {
+     "grants": [
+      {
+       "resources": [
+        "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354",
+        "ats:requisition/req-1042/applications/ats:application/a-778/interviews/ats:interview/i-354/*"
+       ],
+       "actions": [
+        "ats.read",
+        "ats.interview.write",
+        "calendar.book",
+        "communication.send_to_subject",
+        "hris.read",
+        "calendar.read"
+       ]
+      },
+      {
+       "resources": [
+        "ats:requisition/req-1042/applications/ats:application/a-778/candidate",
+        "ats:requisition/req-1042/applications/ats:application/a-778/candidate/*"
+       ],
+       "actions": [
+        "ats.read",
+        "hris.read"
+       ]
+      },
+      {
+       "resources": [
+        "ats:requisition/req-1042/panel",
+        "ats:requisition/req-1042/panel/*"
+       ],
+       "actions": [
+        "ats.read",
+        "hris.read",
+        "calendar.read"
+       ]
+      }
+     ],
+     "exp": 4000,
+     "depth": 0,
+     "ceiling": "external_send"
+    },
+    "proof": {
+     "kid": "hr-lead",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "2b9848beefa01631315944b5eeb6a15080bcfa6f661e8814ec9a6e7e773d5ee33f1be50445013f44fcffc321a222a9c099216233f5d2072fdf50aaba6df0b307"
+    }
+   }
+  ],
+  "decisions": [
+   {
+    "phase": "pre_execution",
+    "outcome": "preserved",
+    "mode": "allow",
+    "kind": "decision",
+    "invocation_digest": "14ea414593519d7d636055cb95878f01a85b6b9da1e49c4d3a686e3ab92b49fd",
+    "invocation": "i-4",
+    "id": "g-4",
+    "enforcement": {
+     "pep": "aria-pep/0.1",
+     "fail_mode": "closed"
+    },
+    "chain_digest": "65a251fa89dc3f06177e1820c5ee24f2d83278c660b4fe5c91c573cbcdef6ad8",
+    "proof": {
+     "kid": "aria-scheduling-agent-host",
+     "alg": "Ed25519",
+     "v": 2,
+     "sig": "9e565040c24f55b45341d2f4f64394e0ba7f080d4502743957dd8fc97eb740cd3410ad24a04f4996b1561357550a8860b5a459fef6727be0571ea6d5d13ca505"
+    }
+   }
+  ],
+  "call_statements": [],
+  "amep_version": "0.3"
+ }
+}

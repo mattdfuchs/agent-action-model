@@ -1,0 +1,433 @@
+{
+ "about": "Expected outcome of every vector in this folder, taken from each vector's own `expect` member. Regenerate after adding a vector: python3 tools/expected_results.py .",
+ "format": "AMEP 0.3 evidence packets; outcomes preserved | violated | unresolved",
+ "count": 71,
+ "vectors": [
+  {
+   "file": "positive/acme-revokes-d1--amep039-pep--recorded.json",
+   "name": "acme-revokes-d1--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/acme-revokes-d1--amep039-pep.json",
+   "name": "acme-revokes-d1--amep039-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run--amep039-pep--recorded.json",
+   "name": "correct-run--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run--model-pep--recorded.json",
+   "name": "correct-run--model-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run-with-facts--amep039-pep--recorded.json",
+   "name": "correct-run-with-facts--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run-with-facts--amep039-pep.json",
+   "name": "correct-run-with-facts--amep039-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run-with-facts--model-pep--recorded.json",
+   "name": "correct-run-with-facts--model-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run-with-facts--model-pep.json",
+   "name": "correct-run-with-facts--model-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run-with-facts--no-pep.json",
+   "name": "correct-run-with-facts--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/correct-run-with-views--amep039-pep--recorded.json",
+   "name": "correct-run-with-views--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-a--amep039-pep--recorded.json",
+   "name": "d1-signed-by-a--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-a--model-pep--recorded.json",
+   "name": "d1-signed-by-a--model-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-a--no-pep.json",
+   "name": "d1-signed-by-a--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-acme-issuer--amep039-pep--recorded.json",
+   "name": "d1-signed-by-acme-issuer--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-acme-issuer--model-pep--recorded--tool-confirms.json",
+   "name": "d1-signed-by-acme-issuer--model-pep--recorded--tool-confirms",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-acme-issuer--no-pep.json",
+   "name": "d1-signed-by-acme-issuer--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-h--amep039-pep--recorded.json",
+   "name": "d1-signed-by-h--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-h--model-pep--recorded.json",
+   "name": "d1-signed-by-h--model-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-h--no-pep.json",
+   "name": "d1-signed-by-h--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-issuer-1--amep039-pep--recorded.json",
+   "name": "d1-signed-by-issuer-1--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-issuer-1--model-pep--recorded--tool-confirms.json",
+   "name": "d1-signed-by-issuer-1--model-pep--recorded--tool-confirms",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/d1-signed-by-issuer-1--no-pep.json",
+   "name": "d1-signed-by-issuer-1--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/h-revokes-d1--amep039-pep.json",
+   "name": "h-revokes-d1--amep039-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/h-revokes-d1--model-pep.json",
+   "name": "h-revokes-d1--model-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-calendar--amep039-pep--recorded.json",
+   "name": "swapped-calendar--amep039-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-calendar--model-pep--recorded.json",
+   "name": "swapped-calendar--model-pep--recorded",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-interview--amep039-pep--recorded--tool-confirms.json",
+   "name": "swapped-interview--amep039-pep--recorded--tool-confirms",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-interview--model-pep--recorded--tool-confirms.json",
+   "name": "swapped-interview--model-pep--recorded--tool-confirms",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-interviewer--amep039-pep--recorded--tool-confirms.json",
+   "name": "swapped-interviewer--amep039-pep--recorded--tool-confirms",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-interviewer--model-pep--recorded--tool-confirms.json",
+   "name": "swapped-interviewer--model-pep--recorded--tool-confirms",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-interviewer--no-pep--no-facts.json",
+   "name": "swapped-interviewer--no-pep--no-facts",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-interviewer--no-pep.json",
+   "name": "swapped-interviewer--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-slot--amep039-pep--recorded--tool-confirms.json",
+   "name": "swapped-slot--amep039-pep--recorded--tool-confirms",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-slot--model-pep--recorded--tool-confirms.json",
+   "name": "swapped-slot--model-pep--recorded--tool-confirms",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-slot--no-pep--no-facts.json",
+   "name": "swapped-slot--no-pep--no-facts",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "positive/swapped-slot--no-pep.json",
+   "name": "swapped-slot--no-pep",
+   "outcome": "preserved",
+   "invariant": "-"
+  },
+  {
+   "file": "must-reject/acme-revokes-d1--model-pep--recorded--tool-confirms.json",
+   "name": "acme-revokes-d1--model-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/acme-revokes-d1--model-pep--recorded.json",
+   "name": "acme-revokes-d1--model-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/acme-revokes-d1--model-pep.json",
+   "name": "acme-revokes-d1--model-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/acme-revokes-d1--no-pep.json",
+   "name": "acme-revokes-d1--no-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/caller-not-delegate--amep039-pep--recorded--tool-confirms.json",
+   "name": "caller-not-delegate--amep039-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/caller-not-delegate--amep039-pep--recorded.json",
+   "name": "caller-not-delegate--amep039-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/caller-not-delegate--model-pep--recorded--tool-confirms.json",
+   "name": "caller-not-delegate--model-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/caller-not-delegate--model-pep--recorded.json",
+   "name": "caller-not-delegate--model-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/caller-not-delegate--no-pep.json",
+   "name": "caller-not-delegate--no-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/d1-signed-by-acme-issuer--model-pep--recorded.json",
+   "name": "d1-signed-by-acme-issuer--model-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/d1-signed-by-b--amep039-pep--recorded--tool-confirms.json",
+   "name": "d1-signed-by-b--amep039-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I1"
+  },
+  {
+   "file": "must-reject/d1-signed-by-b--amep039-pep--recorded.json",
+   "name": "d1-signed-by-b--amep039-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I1"
+  },
+  {
+   "file": "must-reject/d1-signed-by-b--model-pep--recorded--tool-confirms.json",
+   "name": "d1-signed-by-b--model-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I1"
+  },
+  {
+   "file": "must-reject/d1-signed-by-b--model-pep--recorded.json",
+   "name": "d1-signed-by-b--model-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I1"
+  },
+  {
+   "file": "must-reject/d1-signed-by-b--no-pep.json",
+   "name": "d1-signed-by-b--no-pep",
+   "outcome": "violated",
+   "invariant": "I1"
+  },
+  {
+   "file": "must-reject/d1-signed-by-issuer-1--model-pep--recorded.json",
+   "name": "d1-signed-by-issuer-1--model-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/h-revokes-d1--amep039-pep--recorded--tool-confirms.json",
+   "name": "h-revokes-d1--amep039-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/h-revokes-d1--amep039-pep--recorded.json",
+   "name": "h-revokes-d1--amep039-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/h-revokes-d1--model-pep--recorded--tool-confirms.json",
+   "name": "h-revokes-d1--model-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/h-revokes-d1--model-pep--recorded.json",
+   "name": "h-revokes-d1--model-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/h-revokes-d1--no-pep.json",
+   "name": "h-revokes-d1--no-pep",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/h-revokes-d1-with-views--amep039-pep--recorded--tool-confirms.json",
+   "name": "h-revokes-d1-with-views--amep039-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/h-revokes-d1-with-views--amep039-pep--recorded.json",
+   "name": "h-revokes-d1-with-views--amep039-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I6"
+  },
+  {
+   "file": "must-reject/h-revokes-d1-with-views--model-pep--recorded--tool-confirms.json",
+   "name": "h-revokes-d1-with-views--model-pep--recorded--tool-confirms",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/h-revokes-d1-with-views--model-pep--recorded.json",
+   "name": "h-revokes-d1-with-views--model-pep--recorded",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/swapped-calendar--no-pep--no-facts.json",
+   "name": "swapped-calendar--no-pep--no-facts",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/swapped-calendar--no-pep.json",
+   "name": "swapped-calendar--no-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/swapped-interview--amep039-pep--recorded.json",
+   "name": "swapped-interview--amep039-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/swapped-interview--model-pep--recorded.json",
+   "name": "swapped-interview--model-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/swapped-interview--no-pep--no-facts.json",
+   "name": "swapped-interview--no-pep--no-facts",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/swapped-interview--no-pep.json",
+   "name": "swapped-interview--no-pep",
+   "outcome": "violated",
+   "invariant": "I2"
+  },
+  {
+   "file": "must-reject/swapped-interviewer--amep039-pep--recorded.json",
+   "name": "swapped-interviewer--amep039-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/swapped-interviewer--model-pep--recorded.json",
+   "name": "swapped-interviewer--model-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/swapped-slot--amep039-pep--recorded.json",
+   "name": "swapped-slot--amep039-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  },
+  {
+   "file": "must-reject/swapped-slot--model-pep--recorded.json",
+   "name": "swapped-slot--model-pep--recorded",
+   "outcome": "unresolved",
+   "invariant": "I10"
+  }
+ ]
+}

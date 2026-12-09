@@ -9,3 +9,9 @@ name = "AgentActivity"
 [[lean_exe]]
 name = "amep-vectors"
 root = "AmepVectors"
+
+# Emits the hiring runs of the comparison with AMEP as unsigned packets:
+# `lake exe amep-runs <outdir>` (see AmepRuns.lean; signing: tools/sign_runs.py).
+[[lean_exe]]
+name = "amep-runs"
+root = "AmepRuns"

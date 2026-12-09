@@ -222,6 +222,34 @@ checked separately: there must be a run, in the world, whose every act passes
     vectors/scope-dc.tsv interop/w3c-agent-identity/delegation-continuity/keys.json`:
     7 of 7 agree. The other 16 turn on attenuation (I1), scope (I2), approval
     (I8) or independence (I10), which the decoder does not read.
+  - `AmepRuns.lean` and `lake exe amep-runs <outdir>`: every run of the
+    comparison with AMEP, as unsigned AMEP packets: the correct run (outside
+    providers, views, in-house, declared skews, facts supplied), revocation (by
+    H with and without views, by Acme without standing, in flight on one clock,
+    across operators, with skews and with and without a window, at the call with
+    worst-case clocks and windows of 3 s and 3.001 s), who signs d-1 and who
+    acts, and the four swapped arguments; each with no PEP and with the PEP
+    under `model` and `amep039`, refusals left out or recorded by the gate, and
+    confirmed by the tool's operator. One directory per key set (`saas`,
+    `in-house`, `separate-operators`, `clocked`, `declared`) with its
+    `keys-model.json`, and `manifest.json`: each packet's Lean expression and
+    the PEP's decision on each call, with the checks a refused call failed.
+  - `tools/sign_runs.py`: signs those packets with the test-key derivation of
+    AMEP's vectors (Ed25519, seed SHA-256 of the kid; deterministic), using
+    AMEP's SDK (`amep-protocol==0.3.9`), filling in the digests that bind
+    records to the call and chain (§5.13.2).
+  - `tools/runs_folder.py`: assembles the signed packets into `vectors/runs/`.
+  - `vectors/runs/`: the 116 runs as vectors in the format of the W3C CG's
+    delegation-continuity folder (`name`, `question`, `aria`, `model`,
+    `expect`, `packet`), one folder per key set with `keys.json`, `positive/`,
+    `must-reject/` and `expected-results.json`; `README.md` is the index.
+    `expect` is AMEP 0.3.9's verdict, written from the comparison tables;
+    `check-suite` agrees on 116 of 116 at 0.3.9 (Python and npm), and all six
+    verifiers (0.3.7, 0.3.8, 0.3.9) agree per call, with 0.3.7 and 0.3.8
+    differing only on Acme's revocation, as recorded.
+  - `window-bound.md`: the window bound `w > L + 2(ε₁ + ε₂)`, the
+    statements of `pep_latency_order` and `Revocation.honest_no_I6`, what is
+    proved and what is checked on runs, and the tightness test.
   - `RevocationUseCase.lean`: the scenario's m-1 and d-1 with status services.
     A status as of the call is stale for T's later booking; revoking m-1 between
     the call and the booking is violated, or unresolved on silent clocks, or
@@ -521,6 +549,19 @@ python3 -I tools/lean2md.py
 ```
 
 and open `doc/README.md`.
+
+To regenerate the AMEP runs in `vectors/runs/` (`<cg-folder>` is the CG's
+delegation-continuity folder, whose `keys.json` the groups' key sets extend):
+
+```sh
+lake exe amep-runs /tmp/runs                       # unsigned packets, keys-model.json, manifest.json
+python3 -m venv .venv && .venv/bin/pip install amep-protocol==0.3.9
+.venv/bin/python -I tools/sign_runs.py /tmp/runs /tmp/signed
+.venv/bin/python -I tools/runs_folder.py /tmp/signed <cg-folder>/keys.json vectors/runs
+```
+
+Signing is deterministic: the same packets give the same signed bytes. Check
+with `amep-protocol check-suite vectors/runs/<group>` for each group.
 
 ## What is assumed
 

@@ -680,6 +680,18 @@ structure Deployment where
       verdict; they are what a reader needs to see a substitution AMEP's own
       members don't show. -/
   facts           : Bool := false
+  /-- With the gate: the operator of the tool a refused call targeted also signs
+      a `not_executed` statement for it, for each refused call declared
+      `write_shared` or above (`Deployment.toolOperator`). Its key is the operator's
+      own (role `observer`, its own `operator`), not the service's receipt key
+      and not Acme's, so the statement meets I10 (§5.14 rule 5) where the
+      gateway's alone does not. The gateway's statement stays beside it. -/
+  toolConfirmsRefusals : Bool := false
+  /-- The mail provider's receipt records a body that differs from the
+      emailer's by one member, `"released": []`: the same send, written down
+      differently. AMEP reads receipts with different bodies as different
+      effects (§10.2), so it no longer corroborates the emailer's (I10). -/
+  mailReceiptDiffers : Bool := false
 
 /-- Each service run by its own operator. -/
 def saas : Deployment := {}
@@ -688,6 +700,10 @@ def saas : Deployment := {}
     principal, confirms the offer. -/
 def inHouse : Deployment :=
   { atsOperator := acmeOrg, emailerOperator := acmeOrg, mailReceipt := true }
+
+/-- `inHouse`, with the mail provider's receipt recording `"released": []` as
+    well: a body that differs from the emailer's (the trap of the I10 note). -/
+def inHouseReceiptDiffers : Deployment := { inHouse with mailReceiptDiffers := true }
 
 /-- Milliseconds as a JSON number of seconds: an integer when whole, else with
     three decimals (exact, as `AmepJson` reads it). -/
@@ -792,6 +808,36 @@ def jNotExecuted (dep : Deployment) (r : InvRec) : Json :=
     ("t", dep.at "aria-acme-gateway" r.act.now), ("invocation_digest", ""),
     ("proof", proof "aria-acme-gateway")]
 
+/-- The operator of the tool a call targets: its key and the operator's id. -/
+def Deployment.toolOperator (dep : Deployment) (a : Act) : Option (String × String) :=
+  a.performer.bind fun (svc, _) =>
+    if svc == "service:ats.acme.example" then some ("aria-ats-operator", dep.atsOperator)
+    else if svc == "service:hris.acme.example" then some ("aria-hris-operator", dep.hrisOperator)
+    else if svc == "service:comm.acme.example" then some ("aria-emailer-operator", dep.emailerOperator)
+    else if svc == "service:calendar.acme.example" then
+      some ("aria-calendar-operator", "did:aria:calendar-saas.example:org")
+    else none
+
+/-- Declared `write_shared` or above: where §5.14 rule 5 asks for an observer
+    other than the actor (I10). -/
+def highImpact : EffectClass → Bool
+  | .read | .write_local => false
+  | _ => true
+
+/-- The tool operator's statement that a refused call never reached its tool
+    (§5.14), under `Deployment.toolConfirmsRefusals`. -/
+def jToolNotExecuted (dep : Deployment) (r : InvRec) : List Json :=
+  if dep.toolConfirmsRefusals && highImpact r.act.effect then
+    match dep.toolOperator r.act with
+    | some (kid, op) => [Json.mkObj [("id", "cs" ++ (r.id.drop 1).toString ++ "-tool"),
+        ("kind", "call_statement"), ("invocation", r.id),
+        ("observed_by", Json.str op), ("disposition", "not_executed"),
+        ("effect_count", (0 : Nat)), ("dispatched", false),
+        ("t", dep.at kid r.act.now), ("invocation_digest", ""),
+        ("proof", proof kid)]]
+    | none => []
+  else []
+
 def jInterpretation (id adapter : String) : Json :=
   Json.mkObj [("id", id), ("kind", "interpretation"), ("source", "curated"),
     ("adapter", adapter), ("version", "v1"), ("proof", proof "aria-scheduling-agent-host")]
@@ -817,9 +863,10 @@ def jMailReceipt (dep : Deployment) (r : InvRec) (t : Time) : Option Json :=
   | .offer _ => some <| Json.mkObj [("id", "e" ++ (r.id.drop 1).toString ++ "-mail"), ("kind", "effect"),
       ("invocation", r.id), ("observed_by", "service:mail.example"), ("assurance", "L3"),
       ("invocation_digest", ""),
-      ("executed", Json.mkObj [("action", r.act.action), ("resource", jPath r.act.resource),
+      ("executed", Json.mkObj (([("action", r.act.action), ("resource", jPath r.act.resource),
                                ("effect", EffectClass.name r.act.effect),
-                               ("t", dep.at "aria-mail-provider" t)]),
+                               ("t", dep.at "aria-mail-provider" t)] : List (String × Json)) ++
+                              (if dep.mailReceiptDiffers then [("released", Json.arr #[])] else []))),
       ("proof", proof "aria-mail-provider")]
   | _ => none
 
@@ -831,7 +878,8 @@ def evidenceOf (s : St) (dep : Deployment := saas) (prof : String := model.name)
   let fwd := if dep.gate then s.invs else s.invs.filter (·.forwarded)
   let gate : List (String × Json) := if dep.gate then
       [("decisions", Json.arr (s.invs.map jDecision).toArray),
-       ("call_statements", Json.arr ((s.invs.filter (!·.forwarded)).map (jNotExecuted dep)).toArray)]
+       ("call_statements", Json.arr ((s.invs.filter (!·.forwarded)).flatMap
+          (fun r => jNotExecuted dep r :: jToolNotExecuted dep r)).toArray)]
     else []
   Json.mkObj <| ([] : List (String × Json)) ++ [
     ("amep_version", Json.str "0.3"),     -- grants (§5.3) need 0.3; so do v2 proofs
@@ -875,6 +923,13 @@ def keySet (dep : Deployment := saas) : Json :=
     k "aria-acme-gateway" ["observer"] (some acmeOrg) none] ++
     (if dep.mailReceipt then
       [k "aria-mail-provider" ["observer"] (some "did:aria:mail.example:org") (some "service:mail.example")]
+     else []) ++
+    -- the tools' operators, which sign `not_executed` for refused calls
+    (if dep.toolConfirmsRefusals then
+      [("aria-ats-operator", dep.atsOperator), ("aria-hris-operator", dep.hrisOperator),
+       ("aria-emailer-operator", dep.emailerOperator),
+       ("aria-calendar-operator", "did:aria:calendar-saas.example:org")].map
+        fun (kid, op) => k kid ["observer"] (some op) (some op)
      else []))
 
 /-- The keys of the scenario. -/
@@ -1064,6 +1119,8 @@ def offerReceipts (j : Json) : Nat :=
 #guard offerReceipts (evidence {} correctRunFlat inHouse) == 2
 #guard offerReceipts (evidence {} correctRunFlat) == 1
 #guard (verdict (evidence {} correctRunFlat inHouse) inHouse).toOption == some ("preserved", "-")
+#guard offerReceipts (evidence {} correctRunFlat inHouseReceiptDiffers) == 2
+#guard evidence {} correctRunFlat inHouseReceiptDiffers != evidence {} correctRunFlat inHouse
 
 /-! ## Clocks, latency and a propagation window
 
@@ -1390,6 +1447,8 @@ def gated : Deployment := { saas with gate := true }
     signed. -/
 def declared : Deployment := { saas with skew := fun _ => some 500 }
 def declaredGated : Deployment := { declared with gate := true }
+/-- The gate, and each refused write or send also confirmed by its tool's operator. -/
+def declaredGatedConfirmed : Deployment := { declaredGated with toolConfirmsRefusals := true }
 
 /-- What the PEP forwarded, by call. -/
 def forwarded (cfg : Config) (tr : List Ev) : List (String × Bool) :=
@@ -1645,6 +1704,7 @@ def scopeFindings (packet : Json) : List (String × String) :=
     carry `x-call` and `x-facts`. -/
 def declaredFacts : Deployment := { declared with facts := true }
 def declaredGatedFacts : Deployment := { declaredGated with facts := true }
+def declaredGatedConfirmedFacts : Deployment := { declaredGatedConfirmed with facts := true }
 
 -- Every substituted act is refused by its goal, so by the core.
 #guard substitutions.all fun (_, _, a) => !a.allowed
@@ -1685,5 +1745,17 @@ def declaredGatedFacts : Deployment := { declaredGated with facts := true }
 #guard substitutions.all fun (_, id, a) =>
   count (evidence {} (substRun id a) declaredGatedFacts) "invocations" == 4 &&
   count (evidence {} (substRun id a) declaredGatedFacts) "call_statements" == 1
+-- Refusals confirmed by the tool's operator (`toolConfirmsRefusals`): a second
+-- not_executed statement for each refused write or send, none for a read; a run
+-- with no refusal leaves the same packet; the revocation model's verdict is unchanged.
+#guard (substitutions.map fun (_, id, a) =>
+  count (evidence {} (substRun id a) declaredGatedConfirmedFacts) "call_statements") == [2, 1, 2, 2]
+#guard [count (evidence {} (d1SignedBy "aria-acme-issuer") declaredGatedConfirmed) "call_statements",
+        count (evidence {} middleHopRevokedByAcme declaredGatedConfirmed) "call_statements"] == [7, 2]
+#guard evidence {} correctRunFlat declaredGatedConfirmed == evidence {} correctRunFlat declaredGated
+#guard evidence { profile := amep039 } (d1SignedBy "aria-acme-issuer") declaredGatedConfirmed ==
+  evidence { profile := amep039 } (d1SignedBy "aria-acme-issuer") declaredGated
+#guard (verdict (evidence {} middleHopRevoked declaredGatedConfirmed) declaredGatedConfirmed).toOption ==
+  (verdict (evidence {} middleHopRevoked declaredGated) declaredGated).toOption
 
 end AgentActivity.HiringRun
