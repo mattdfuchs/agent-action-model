@@ -4,6 +4,7 @@ import AgentActivity.HiringRun
 # `amep-runs`: the hiring runs as AMEP packets, for the comparison with AMEP
 
     lake exe amep-runs <outdir>
+    lake exe amep-runs --cg <outdir>
 
 Writes every run of the comparison (`vectors/runs/README.md`) as an unsigned AMEP
 packet, `<outdir>/<group>/<name>.json`. A group is one deployment's key set,
@@ -25,6 +26,11 @@ records its decisions, `Deployment.gate`); `--tool-confirms` (the tool's
 operator also signs `not_executed` for each refused write or send,
 `Deployment.toolConfirmsRefusals`); `--no-facts` (the invocations do not carry
 `x-call` / `x-facts`).
+
+With `--cg`, the same packets with each deployment's keys named for the CG
+folder's single `keys.json` (`cgKeys`, HiringRun.lean): the groups' key sets
+then never give one id two entries. Only `proof.kid` and the key ids change.
+`tools/cg_folder.py` writes the folder's `from-the-model/` from them.
 -/
 
 open AgentActivity AgentActivity.HiringRun Lean
@@ -44,6 +50,9 @@ structure Run where
   depE    : String
 
 def Run.name (r : Run) : String := s!"{r.case_}--{r.variant}"
+
+/-- The run with its deployment's keys named for the CG folder (`cgKeys`). -/
+def Run.cg (r : Run) : Run := { r with dep := cgKeys r.dep, depE := s!"(cgKeys {r.depE})" }
 def Run.expr (r : Run) : String := s!"evidence {r.cfgE} {r.trE} {r.depE}"
 
 /-- The groups: one key set each, that of the deployment named. -/
@@ -232,8 +241,13 @@ end AmepRuns
 
 open AmepRuns in
 def main (args : List String) : IO UInt32 := do
+  let (cg, args) := match args with
+    | "--cg" :: rest => (true, rest)
+    | _ => (false, args)
   let some base := args.head? | do
-    IO.eprintln "usage: amep-runs <outdir>"; return 2
+    IO.eprintln "usage: amep-runs [--cg] <outdir>"; return 2
+  let runs := if cg then runs.map Run.cg else runs
+  let groups := if cg then groups.map fun (g, dep) => (g, cgKeys dep) else groups
   let names := runs.map fun r => s!"{r.group}/{r.name}"
   if names.eraseDups.length != names.length then
     IO.eprintln "duplicate packet names"; return 1

@@ -692,6 +692,18 @@ structure Deployment where
       differently. AMEP reads receipts with different bodies as different
       effects (§10.2), so it no longer corroborates the emailer's (I10). -/
   mailReceiptDiffers : Bool := false
+  /-- Key naming: the id each key is published under, from the model's id
+      (`proof.kid` in the packet, and the key set's ids). `none`: the model's own
+      ids. Only the names change: a key's roles, operator, controller, skew and
+      clock offset are still those of the model's id. For one key set that holds
+      several deployments' keys (`cgKeys`). -/
+  kidName : Option (String → String) := none
+
+/-- The id a key is published under in this deployment (`Deployment.kidName`). -/
+def Deployment.kid (dep : Deployment) (k : String) : String :=
+  match dep.kidName with
+  | some f => f k
+  | none => k
 
 /-- Each service run by its own operator. -/
 def saas : Deployment := {}
@@ -873,7 +885,18 @@ def jMailReceipt (dep : Deployment) (r : InvRec) (t : Time) : Option Json :=
 def jRevocation (dep : Deployment) (tg sg : String) (t : Time) : Json :=
   Json.mkObj [("kind", "revocation"), ("target", tg), ("t", dep.at sg t), ("proof", proof sg)]
 
-/-- The packet a run leaves, from the state it reaches. -/
+/-- Every `proof.kid` in a packet, renamed by `f`. -/
+partial def renameKids (f : String → String) : Json → Json
+  | .obj kvs => Json.mkObj <| kvs.toList.map fun (k, v) =>
+      (k, if k == "proof" then
+            match v.getObjValAs? String "kid" with
+            | .ok kid => v.setObjVal! "kid" (Json.str (f kid))
+            | .error _ => v
+          else renameKids f v)
+  | .arr a => .arr (a.map (renameKids f))
+  | j => j
+
+/-- The packet a run leaves, from the state it reaches, with the model's key ids. -/
 def evidenceOf (s : St) (dep : Deployment := saas) (prof : String := model.name) : Json :=
   let fwd := if dep.gate then s.invs else s.invs.filter (·.forwarded)
   let gate : List (String × Json) := if dep.gate then
@@ -894,16 +917,22 @@ def evidenceOf (s : St) (dep : Deployment := saas) (prof : String := model.name)
           (if dep.mailReceipt then (jMailReceipt dep r t).toList else []))).toArray),
     ("revocations", Json.arr (s.revoked.map fun (tg, sg, t) => jRevocation dep tg sg t).toArray)] ++ gate
 
+/-- The packet of a run, its keys named as the deployment names them
+    (`Deployment.kidName`). -/
 def evidence (cfg : Config) (tr : List Ev) (dep : Deployment := saas) : Json :=
-  evidenceOf ((system cfg).run (system cfg).init tr) dep cfg.profile.name
+  let j := evidenceOf ((system cfg).run (system cfg).init tr) dep cfg.profile.name
+  match dep.kidName with
+  | some f => renameKids f j
+  | none => j
 
 /-- The key set. Keys the group's folder already has keep its ids, roles,
     operators and controllers (`issuer-1`, B's host, the calendar); the others are
     new parties' keys in the same style. Public keys are added when the packet is
-    signed: each is the folder's deterministic test key for its id. -/
+    signed: each is the folder's deterministic test key for its id. The ids are
+    as the deployment names them (`Deployment.kid`). -/
 def keySet (dep : Deployment := saas) : Json :=
   let k (kid : String) (roles : List String) (op ctl : Option String) :=
-    (kid, Json.mkObj ([("kid", Json.str kid), ("alg", "Ed25519"), ("roles", jStrs roles)] ++
+    (dep.kid kid, Json.mkObj ([("kid", Json.str (dep.kid kid)), ("alg", "Ed25519"), ("roles", jStrs roles)] ++
       (op.map (fun o => [("operator", Json.str o)])).getD [] ++
       ((ctl <|> controllerOf kid).map (fun c => [("controller", Json.str c)])).getD [] ++
       ((dep.skew kid).map (fun ms => [("clock_skew", jMs ms)])).getD []))
@@ -1757,5 +1786,63 @@ def declaredGatedConfirmedFacts : Deployment := { declaredGatedConfirmed with fa
   evidence { profile := amep039 } (d1SignedBy "aria-acme-issuer") declaredGated
 #guard (verdict (evidence {} middleHopRevoked declaredGatedConfirmed) declaredGatedConfirmed).toOption ==
   (verdict (evidence {} middleHopRevoked declaredGated) declaredGated).toOption
+
+
+/-! ### One key set for every deployment (the CG folder)
+
+The deployments' key sets contradict each other: in-house, the ATS's key names
+Acme as its operator, elsewhere its vendor; in `operatorsOnly` and `clocked`,
+H's key names Acme; only some deployments declare skews. The CG folder has one
+`keys.json`, so there each deployment's keys are named apart where they differ
+(`cgKeys`). A key keeps the model's id when its entry is the one the folder's
+`keys.json` holds (`cgCanonical`: every key declaring 0.5 s of skew, as the
+declared deployment has them, except the folder's `aria-mail-provider`, which
+declares none); otherwise its id gains a suffix for each difference:
+`-on-acme` (its operator is Acme), `-no-skew` (it declares no skew). The
+packets differ from the model's only in `proof.kid`, and the key sets only in
+the ids. -/
+
+/-- The key entries of the folder's `keys.json`, for our keys and the folder's. -/
+def cgCanonical : Deployment :=
+  { skew := fun k => if k == "aria-mail-provider" then none else some 500,
+    mailReceipt := true, toolConfirmsRefusals := true }
+
+/-- The operator a key names in a deployment's key set. -/
+def keyOperator (dep : Deployment) (kid : String) : Option String :=
+  (((keySet dep).getObjValD kid).getObjValAs? String "operator").toOption
+
+/-- The id a key of `dep` is published under in the folder's `keys.json`. -/
+def cgKid (dep : Deployment) (kid : String) : String :=
+  let op := keyOperator dep kid
+  let opSfx := if op == keyOperator cgCanonical kid then "" else
+    match op with
+    | some o => if o == acmeOrg then "-on-acme" else "-on-" ++ o
+    | none => "-no-operator"
+  let skSfx := if dep.skew kid == cgCanonical.skew kid then "" else
+    match dep.skew kid with
+    | some ms => s!"-skew-{ms}ms"
+    | none => "-no-skew"
+  kid ++ opSfx ++ skSfx
+
+/-- `dep`, its keys named for the folder's single `keys.json`. -/
+def cgKeys (dep : Deployment) : Deployment := { dep with kidName := some (cgKid dep) }
+
+#guard cgKid declaredGatedConfirmed "aria-ats-operator" == "aria-ats-operator"
+#guard ["issuer-1", "hr-lead", "aria-calendar-service"].map (cgKid declared) ==
+  ["issuer-1", "hr-lead", "aria-calendar-service"]
+#guard ["issuer-1", "hr-lead", "aria-calendar-service"].map (cgKid clocked) ==
+  ["issuer-1", "hr-lead-on-acme", "aria-calendar-service"]
+#guard ["issuer-1", "hr-lead", "aria-calendar-service"].map (cgKid saas) ==
+  ["issuer-1-no-skew", "hr-lead-no-skew", "aria-calendar-service-no-skew"]
+#guard cgKid operatorsOnly "hr-lead" == "hr-lead-on-acme-no-skew"
+#guard ["aria-ats-service", "aria-hris-service", "aria-mail-provider"].map (cgKid inHouse) ==
+  ["aria-ats-service-on-acme-no-skew", "aria-hris-service-no-skew", "aria-mail-provider"]
+-- Where every key keeps its id, the packet and key set are the model's.
+#guard evidence {} middleHopRevoked (cgKeys declaredGatedConfirmed) == evidence {} middleHopRevoked declaredGatedConfirmed
+#guard keySet (cgKeys declaredGatedConfirmed) == keySet declaredGatedConfirmed
+-- Naming the keys apart changes no verdict of the revocation model.
+#guard [saas, inHouse, operatorsOnly, clocked].all fun dep =>
+  (verdict (evidence {} middleHopRevoked (cgKeys dep)) (cgKeys dep)).toOption ==
+    (verdict (evidence {} middleHopRevoked dep) dep).toOption
 
 end AgentActivity.HiringRun

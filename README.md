@@ -239,6 +239,10 @@ checked separately: there must be a run, in the world, whose every act passes
     AMEP's SDK (`amep-protocol==0.3.9`), filling in the digests that bind
     records to the call and chain (§5.13.2).
   - `tools/runs_folder.py`: assembles the signed packets into `vectors/runs/`.
+  - `tools/cg_folder.py`: writes the cases contributed to the W3C CG folder
+    (`test-materials/delegation-continuity/from-the-model/`): 31 of the runs,
+    emitted by `lake exe amep-runs --cg` with deployment-specific key ids
+    (`Deployment.kidName`) so that they share the folder's one `keys.json`.
   - `vectors/runs/`: the 118 runs as vectors in the format of the W3C CG's
     delegation-continuity folder (`name`, `question`, `aria`, `model`,
     `expect`, `packet`), one folder per key set with `keys.json`, `positive/`,
