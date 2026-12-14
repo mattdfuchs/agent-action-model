@@ -356,7 +356,7 @@ def Pep.confirming (root : Link) (keys : List Key) (maxLife : Time) : Pep :=
 /-- The PEP's state: the nonces of capabilities already used. -/
 abbrev Consumed := List String
 
-/-- The signer's key holds the role `approver` (AMEP 0.3.5 §12.5). -/
+/-- The signer's key holds the role `approver` (AMEP 0.3.9 §12.5). -/
 def Pep.approverKey (pep : Pep) (kid : String) : Bool :=
   (pep.keys.find? (·.kid == kid)).any (·.roles.contains "approver")
 
@@ -632,7 +632,7 @@ theorem revoked_link_bound (root : Link) (keys : List Key) (L : Time) (hL : 0 �
 
 /-! ## After the fact: the capability as AMEP's approval
 
-In an AMEP 0.3.5 packet the same capability reads as an `ApprovalBinding`
+In an AMEP 0.3.9 packet the same capability reads as an `ApprovalBinding`
 (§5.10), with no separate approval mechanism:
 
 | Capability | ApprovalBinding (§5.10) |

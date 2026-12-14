@@ -6,14 +6,24 @@ import AgentActivity.Evidence
     lake exe amep-runs-check [vectors/runs]
 
 For each group of `vectors/runs/` (`clocked`, `declared`, `in-house`, `saas`,
-`separate-operators`), with the group's `keys.json`, decodes every packet whole
+`separate-operators`), with the group's own `keys.json`, decodes every packet whole
 (`Evidence.full`) and evaluates it twice (`Evidence.Full.results`):
 
 * under AMEP 0.3.9's settings (`Evidence.amep039`), comparing the packet verdict
   with the run's `expect`, and each call's result with the run's `model.amep`
   (the record of AMEP 0.3.9's verdict per call);
 * under the model's settings (`Evidence.model`), listing the runs whose packet
-  verdict differs from AMEP's, with the run's recorded disagreement.
+  verdict differs from AMEP's, with the run's recorded disagreement
+  (`model.disagreement`) or, where the run differs only in a setting of the
+  model's profile (views, who may revoke), that setting (`model.setting`).
+
+The two counts differ in kind. A recorded disagreement is any point where the
+model and AMEP part ways on a run: what the PEP sends, one call's verdict, an
+earlier AMEP version, or the packet's verdict. The runs listed here are only
+those whose packet verdict differs under the model's settings. A recorded
+disagreement can leave that verdict as AMEP's (a call's verdict inside a packet
+already violated, a `--no-facts` packet with nothing to show, an ordering no
+verifier can settle from reported times), and a setting-only run can change it.
 
 Exit status 0 only if every packet decodes and, under AMEP's settings, every
 run and every call agree.
@@ -103,8 +113,11 @@ def main (args : List String) : IO UInt32 := do
           let mo := verdictOf ms
           if mo.summary != (eo, ei) then
             let dis := strAt v ["model", "disagreement"]
+            let st := strAt v ["model", "setting"]
+            let why := if !dis.isEmpty then s!"recorded: {dis}"
+              else if !st.isEmpty then s!"setting: {st}" else "recorded: (none)"
             modelDiff := modelDiff ++
-              [s!"{name}\n        AMEP {eo} {ei}; model's settings {mo.show}\n        recorded: {if dis.isEmpty then "(none)" else dis}"]
+              [s!"{name}\n        AMEP {eo} {ei}; model's settings {mo.show}\n        {why}"]
           for (id, want) in rec_ do
             if want.startsWith "not in the packet" then continue
             let got := ((ms.find? (·.1 == id)).map (·.2.show)).getD ""

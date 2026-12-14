@@ -45,10 +45,10 @@ Authority follows owned edges and stops at references. This is the GraphQL shape
 
 ## AMEP
 
-AMEP v0.2 resources are strings matched by prefix patterns with `*` (§7). There is
+AMEP 0.3.9 resources are strings matched by prefix patterns with `*` (§6.3). There is
 no schema and no notion of edge kind, so `ats:requisition/req-1042/*` cannot tell
 the requisition's own subtree from a link to someone's personal record.
-**Finding for the CG:** pattern meaning should come from a typed schema per
+**A gap in AMEP:** pattern meaning should come from a typed schema per
 namespace, with edge kinds, registered under §19.1 (today §19.1 registers only
 namespace names). `coveredBy` below is that meaning: `**` crosses owned edges and
 stops at references.

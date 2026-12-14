@@ -3,7 +3,7 @@
  "question": "H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { profile := amep039 } middleHopRevoked saas` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { profile := amep039 } middleHopRevoked saas` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Revocation: H revokes d-1, views",
   "deployment": "Each service is run by its own operator (ATS, HRIS, emailer and calendar are four other organisations); H's key names no operator; no key declares a clock skew. Lean: `saas`.",
   "run": "The PEP with AMEP 0.3.9's choices (`amep039`). A refused call is not sent and leaves nothing in the packet.",

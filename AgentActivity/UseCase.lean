@@ -9,8 +9,8 @@ set_option linter.unusedSimpArgs false
 
 | Party | Id | Role |
 |---|---|---|
-| H | `hris:person/H` | hiring manager, owner of req-1042; signs the delegation |
-| A | `did:aria:acme.example:recruiting-agent` | H's agent, on host-A; holds the mandate |
+| H | `hris:person/H` | the HR lead, owner of req-1042; signs the delegation |
+| A | `did:aria:acme.example:hiring-agent` | H's agent, on host-A; holds the mandate |
 | B | `did:aria:acme.example:scheduling-agent` | A's delegate, on host-B |
 | q | `hris:person/q-1234` | the candidate, on application a-778 |
 | v | `hris:employee/v-345` | the interviewer, on req-1042's panel; an employment of `hris:person/p-345` |
@@ -18,6 +18,11 @@ set_option linter.unusedSimpArgs false
 | HRIS | `hris` | system of record for employees |
 | T | `calendar` | the calendar service; signs free/busy and the booking's effect |
 | PEP | host-B's proxy | checks B's acts (`Acts.lean`) |
+
+The runs (`HiringRun.lean`) name the same parties as the delegation-continuity
+folder does: H is `did:web:acme.example:people:hr-lead` (key `hr-lead`), A's and
+B's hosts sign with `aria-hiring-agent-host` and `aria-scheduling-agent-host`
+(host-A and host-B here), and T's observer key is `aria-calendar-service`.
 
 ## The flow
 
@@ -254,7 +259,8 @@ def mandateSplit : Claims :=
 /-! ## Substitutions, each refused
 
 Each is something the model could attempt without forging a signature. Changing a
-signed value in place is a forgery, caught by `SigOk`, not yet checked. -/
+signed value in place is a forgery, refused by the signature check, which the
+model assumes (`SigOk`) and does not prove. -/
 
 -- Step 5
 -- An interviewer not on the panel: v-777, with v-345's panel fact.

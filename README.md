@@ -1,13 +1,13 @@
 # Agent action model: delegation continuity, worked in Lean
 
-A hiring manager H's agent A delegates the scheduling of one interview to agent
+The HR lead H's agent A delegates the scheduling of one interview to agent
 B. B chooses an interviewer from the requisition's panel, offers the candidate
 slots, and books the meeting.
 
 This builds on the delegation-continuity use case in AMEP
 (`interop/w3c-agent-identity/delegation-continuity/USE-CASE.md` in
 [stafordtituss/amep](https://github.com/stafordtituss/amep)). The aim is a model
-that translates directly to AMEP and ARIA, and that constrains the agents so they
+that maps onto AMEP, with 19 proposed extensions (X1–X19), and ARIA, and that constrains the agents so they
 cannot substitute anything outside the intent:
 - the wrong candidate;
 - an interviewer not on the panel;
@@ -17,8 +17,9 @@ cannot substitute anything outside the intent:
 
 It is a minimal example, not a hiring application.
 
-This is an independent project. It is not the official AMEP repository and is
-not endorsed by AMEP's author. The extensions (X1–X19) are proposals; they are
+This is an independent project. It is not the official AMEP repository, is
+not endorsed by AMEP's author, and is not a work product of the W3C AI Agent
+Identity Community Group, which has not adopted AMEP. The extensions (X1–X19) are proposals; they are
 not part of AMEP. AMEP™ is a trademark of Staford Titus Selvaraj.
 
 ## Relation to the delegation-continuity use case
@@ -52,12 +53,12 @@ The use case's open questions:
 | 2. Status freshness: verification time or action time? | Facts are checked fresh at the time of each act (`At`). Revocation status must be fresh for each action, the effects included (AMEP rule 3): a status fetched at the call is stale for the booking that follows it, and since AMEP 0.3.8 a status from another party must be dated after the action by more than the two keys' skews (`RevocationUseCase.lean`). Since 0.3.9 a revocation or status counts only from a signer with standing over its target (`Revocation.lean`). At decision time, a confirmation whose lifetime the issuer promises covers the action instead (`Capability.lean`). |
 | 4. Scope granularity below ARIA's three segments | Resources are full paths (X2) covering one interview, and reaching other people's records only through declared views (X9). |
 
-The AMEP side was first written against `spec/amep-v0.2.md` at
-stafordtituss/amep @031945b. The objects the model uses (grants, caveats beside
-them, call statements, revocation and status, approvals) are now checked against
-AMEP 0.3.5 (@9c4f4a3, suite v0.3.12), and the revocation model has been
-re-pinned to AMEP 0.3.9 (tag v0.3.9, 17d9a6a); the rest is not yet. `aria-amep.md` gives
-the state of each extension (X1–X19).
+The code is pinned to AMEP 0.3.9 (tag v0.3.9, 17d9a6a): the revocation verdict,
+the vector loader, the after-the-fact verifier (`Evidence.lean`) and the signed
+runs. The write-up `aria-amep.md` is a mapping onto AMEP 0.3.5 (@9c4f4a3) and
+says where 0.3.9 differs for this use case. AMEP's specification labels sections
+with conformance-suite revisions (v0.3.10 to v0.3.24), all inside release 0.3.9.
+`aria-amep.md` gives the state of each extension (X1–X19).
 
 ## Two layers
 
@@ -138,7 +139,7 @@ checked separately: there must be a run, in the world, whose every act passes
     outcome. The 16 excluded, and why, are listed in the file.
   - `AmepJson.lean` and `lake exe amep-vectors <amep-checkout>`: the
     mechanical check. Decodes AMEP's vector files into the revocation model,
-    runs the verdict on each vector `vectors/scope.tsv` puts in scope (92 at
+    runs the verdict on each vector `vectors/scope.tsv` puts in scope (96 at
     v0.3.9: the 40 above, five validity-window vectors, 25 new in 0.3.8 on the
     default bound's reach, status dating and the root grantor's standing, 21 new
     in 0.3.9 on standing to revoke, groups, standing required by the key set and
@@ -167,16 +168,18 @@ checked separately: there must be a run, in the world, whose every act passes
     PEP on and T executing within `L` of the call, in every run whose times do
     not run backwards, every forwarded call is no later than any revocation of
     its chain and every execution at most `L` after it. The packets were signed
-    with the group's test-key derivation and run through AMEP's Python and npm
-    verifiers at 0.3.7, 0.3.8 and 0.3.9: all six agree with the model on every
-    invocation. Who may sign a delegation (strict X15 under X13: the key
+    with the test-key derivation of AMEP's vectors and run through AMEP's Python
+    and npm verifiers at 0.3.7, 0.3.8 and 0.3.9: the 0.3.9 verifiers agree with
+    `expect` on all 118, and the 0.3.7 and 0.3.8 verifiers differ only on Acme's
+    revocation of d-1, which they count and 0.3.9 sets aside (recorded per run
+    as `model.expect_0.3.7_0.3.8`). Who may sign a delegation (strict X15 under X13: the key
     resolves to the parent's holder or the root principal) and who may act
     (X16) are in the PEP, and `pep_calls_ok` proves them of every forwarded call
     in every run. d-1 signed by H or A is allowed; by B, by Acme's issuing key
     (m-1's `issuer`) or by the folder's `issuer-1` (no controller) refused. AMEP
-    0.3.8 agrees on B (`violated` I1) and admits the other two (§5.5 rule 1
-    admits the root issuer, and skips keys with no controller): the open point
-    for the meeting, set out in the file. With `Deployment.gate` the PEP records
+    0.3.9 agrees on B (`violated` I1) and admits the other two (§5.5 rule 1
+    admits the root issuer, and skips keys with no controller); the case each
+    way is set out in the file ("Should X15 admit the root mandate's issuer?"). With `Deployment.gate` the PEP records
     its decisions, bound to the call and chain (AMEP 0.3.9 §5.13.2), and a
     `not_executed` statement for each refused call; AMEP still judges the
     refused attempt's authority (`violated` I1 or I6 beside the deny). H has
@@ -207,8 +210,9 @@ checked separately: there must be a run, in the world, whose every act passes
     interview), each refused by the core under every profile. With no PEP,
     AMEP sees the two that change the resource (`violated` I2, as the model's
     `scopeFindings` reads the packet) and not the two that change only an
-    argument (`preserved`): an invocation carries only a digest of its
-    arguments, and no claim constrains their values. With `Deployment.facts`
+    argument (`preserved`): AMEP has no member that ties an argument's value to
+    the signed facts it should equal, so a swap that changes only an argument
+    passes; the model refuses the call. With `Deployment.facts`
     the invocations carry the arguments and the facts as extension members
     (`x-call`, `x-facts`), which AMEP ignores.
   - `vectors/scope.tsv`: all 496 of AMEP's vectors at v0.3.9, sorted against
@@ -217,11 +221,13 @@ checked separately: there must be a run, in the world, whose every act passes
     fragment; the other 58 in scope wait on an AMEP-shaped check for their
     fragment (attenuation next).
   - `vectors/scope-dc.tsv`: AMEP 0.3.9's 23 delegation-continuity vectors (the
-    W3C Agent Identity CG folder's, identical apart from its README), sorted the same way:
+    same files, apart from the README, as the draft test folder in the open PR
+    w3c-cg/agent-identity#8), sorted the same way:
     7 in, 11 partly, 5 out. Run `lake exe amep-vectors <amep-checkout>
     vectors/scope-dc.tsv interop/w3c-agent-identity/delegation-continuity/keys.json`:
     7 of 7 agree. The other 16 turn on attenuation (I1), scope (I2), approval
-    (I8) or independence (I10), which the decoder does not read.
+    (I8) or independence (I10), which the loader does not read (`Evidence.lean`
+    judges I1, I2 and I10 on whole packets, but is run only on `vectors/runs/`).
   - `Evidence.lean` and `lake exe amep-runs-check [vectors/runs]`: the model's
     after-the-fact verdict on whole AMEP packets (several calls, their effects,
     decisions and call statements), written from AMEP 0.3.9's evaluation
@@ -229,7 +235,8 @@ checked separately: there must be a run, in the world, whose every act passes
     `amep039` and `model`). The revocation and validity findings are
     `Revocation.lean`'s. Under `amep039` it agrees with AMEP on 118 of 118 runs
     in `vectors/runs/` and on 375 of 375 calls; under `model`, 30 runs and 62
-    calls differ. It implements only the rules the runs use (not I4, I5, I8, I9,
+    calls differ (why that is not the 41 recorded disagreements: see
+    `vectors/runs/README.md` and `AmepRunsCheck.lean`). It implements only the rules the runs use (not I4, I5, I8, I9,
     budgets, limits or approvals) and flags a packet that needs one.
   - `AmepRuns.lean` and `lake exe amep-runs <outdir>`: every run of the
     comparison with AMEP, as unsigned AMEP packets: the correct run (outside
@@ -248,18 +255,20 @@ checked separately: there must be a run, in the world, whose every act passes
     AMEP's SDK (`amep-protocol==0.3.9`), filling in the digests that bind
     records to the call and chain (§5.13.2).
   - `tools/runs_folder.py`: assembles the signed packets into `vectors/runs/`.
-  - `tools/cg_folder.py`: writes the cases contributed to the W3C CG folder
-    (`test-materials/delegation-continuity/from-the-model/`): 31 of the runs,
-    emitted by `lake exe amep-runs --cg` with deployment-specific key ids
-    (`Deployment.kidName`) so that they share the folder's one `keys.json`.
-  - `vectors/runs/`: the 118 runs as vectors in the format of the W3C CG's
-    delegation-continuity folder (`name`, `question`, `aria`, `model`,
+  - `tools/cg_folder.py`: writes a selection of 31 runs prepared for the draft
+    PR w3c-cg/agent-identity#8 (open, not merged; its `from-the-model/` holds 2
+    vectors), emitted by `lake exe amep-runs --cg` with deployment-specific key
+    ids (`cgKeys`) so that they share the folder's one `keys.json`. The W3C AI
+    Agent Identity CG has not adopted AMEP.
+  - `vectors/runs/`: the 118 runs as vectors in the format of the
+    delegation-continuity test folder (`name`, `question`, `aria`, `model`,
     `expect`, `packet`), one folder per key set with `keys.json`, `positive/`,
     `must-reject/` and `expected-results.json`; `README.md` is the index.
     `expect` is AMEP 0.3.9's verdict, written from the comparison tables;
-    `check-suite` agrees on 118 of 118 at 0.3.9 (Python and npm), and all six
-    verifiers (0.3.7, 0.3.8, 0.3.9) agree per call, with 0.3.7 and 0.3.8
-    differing only on Acme's revocation, as recorded.
+    `check-suite` agrees on 118 of 118 at 0.3.9 (Python and npm); at 0.3.7 and
+    0.3.8 it differs only on Acme's revocation, as recorded. `model.disagreement`
+    marks the 41 recorded disagreements; `model.setting` the 8 runs that differ
+    from AMEP only in the model's profile settings (views, who may revoke).
   - `window-bound.md`: the window bound `w > L + 2(ε₁ + ε₂)`, the
     statements of `pep_latency_order` and `Revocation.honest_no_I6`, what is
     proved and what is checked on runs, and the tightness test.
@@ -479,7 +488,7 @@ checked separately: there must be a run, in the world, whose every act passes
     from B is refused; two room bookings race and one wins; a hold released by
     T's `notExecuted` allows a fresh attempt; read-back establishes the
     outcome; T's call statement `s4` is the outcome fact (`failedAfterEffects`
-    maps to `unknown`). `cont_after_booking`, `booked_once`, `one_room`.
+    maps to `unknown`). `cont_after_booking`, `booked_once_per_capability`, `one_room`.
   - `TaskIssuance.lean`: the gate is H, at issuance. A task is the pinned
     content (mandate, action, resource, pin) and an occurrence index below
     `maxRepeat`, assigned by H. H issues (`issueT`: `issue`'s decision and the
@@ -539,8 +548,9 @@ checked separately: there must be a run, in the world, whose every act passes
     for B: two replicas, one accepts; a replay refused; with per-replica used
     sets, both accept; a later capability reusing the nonce accepted; the same
     allowed set as the single verifier.
-- `aria-amep.md`: the use case written out as AMEP v0.2 objects with the proposed
-  extensions (X1–X19), and the ARIA side.
+- `aria-amep.md`: the use case written out as AMEP 0.3.5 objects with the
+  proposed extensions (X1–X19; not AMEP), and the ARIA side, with a note of
+  where 0.3.9 differs.
 - `tools/lean2md.py`: renders the Lean as Markdown, for reading, into `doc/`.
 
 ## Building
@@ -563,14 +573,16 @@ python3 -I tools/lean2md.py
 
 and open `doc/README.md`.
 
-To regenerate the AMEP runs in `vectors/runs/` (`<cg-folder>` is the CG's
-delegation-continuity folder, whose `keys.json` the groups' key sets extend):
+To regenerate the AMEP runs in `vectors/runs/` (`<amep>` is a checkout of AMEP
+at tag v0.3.9; the groups' key sets extend its delegation-continuity folder's
+`keys.json`):
 
 ```sh
 lake exe amep-runs /tmp/runs                       # unsigned packets, keys-model.json, manifest.json
 python3 -m venv .venv && .venv/bin/pip install amep-protocol==0.3.9
 .venv/bin/python -I tools/sign_runs.py /tmp/runs /tmp/signed
-.venv/bin/python -I tools/runs_folder.py /tmp/signed <cg-folder>/keys.json vectors/runs
+.venv/bin/python -I tools/runs_folder.py /tmp/signed \
+    <amep>/interop/w3c-agent-identity/delegation-continuity/keys.json vectors/runs
 ```
 
 Signing is deterministic: the same packets give the same signed bytes. Check
@@ -579,8 +591,9 @@ with `amep-protocol check-suite vectors/runs/<group>` for each group.
 ## What is assumed
 
 - `Honest`: a fresh, well-placed fact signed by its warrantor (here a system of record) is true.
-- `SigOk`: signatures are not checked. The goals check a fact's issuer, path,
-  type and freshness.
+- `SigOk`: signatures are assumed, not checked, and are outside what is
+  proved. The goals check a fact's issuer, path, type and freshness. `Honest`
+  is stated and used by no theorem.
 - `Conforms`: a tool behaves to its contract. This is checked after the call,
   against the effect receipt.
 - Tools read what they release under their own access. T looks up the
@@ -589,11 +602,14 @@ with `amep-protocol check-suite vectors/runs/<group>` for each group.
 - Instructions in H's prompt that are not authority ("shortlisted", "not an
   executive") are not enforced. The agent that makes the choice applies them,
   and the record shows what it read before acting (`aria-amep.md` §5).
-- The chain layer is not modelled: signatures on mandates and delegations, who
-  may sign what, and the binding of keys to parties (X13–X17 in `aria-amep.md`).
+- Signatures on mandates and delegations are assumed, as on facts. Who may
+  sign a delegation and who may act (X13, X15, X16) are checked by the run's
+  PEP (`HiringRun.lean`, `pep_calls_ok`) and judged after the fact
+  (`Evidence.lean`); proposals (X14) and performer-signed contracts (X17) are
+  not modelled.
 
 ## License
 
 Copyright 2026 Matthew Fuchs. Licensed under the Apache License, Version 2.0
-(`LICENSE`). Material quoted from AMEP is from stafordtituss/amep, under its own
-licenses.
+(`LICENSE`); see `NOTICE`. Material quoted from AMEP is from stafordtituss/amep,
+under its own licenses.

@@ -3,7 +3,7 @@
  "question": "With every key declaring 0.5 s of skew, clocks off by up to that, and a 5 s window on m-1 and d-1, is the correct run still preserved?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence withL correctRunFlat clockedWindow` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence withL correctRunFlat clockedWindow` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Correct run: Declared clock skews, 5 s window",
   "deployment": "As `separate-operators`, and every key declares `clock_skew` 0.5 s; the clocks are off by up to that. T's deadline is L = 1 s. Lean: `clocked`, `clockedWindow`, `worstClocks w`.",
   "run": "The PEP with the model's choices (`model`). A refused call is not sent and leaves nothing in the packet.",

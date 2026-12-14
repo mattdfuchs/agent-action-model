@@ -3,7 +3,7 @@
  "question": "The same run with a window of 3.001 s, just over L + 2(εR + εA). Is the honest run preserved?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { profile := amep039, latency := some 1 } revokedAtCall { (worstClocks 3001) with gate := true }` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { profile := amep039, latency := some 1 } revokedAtCall { (worstClocks 3001) with gate := true }` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Revocation: Same, window 3.001 s",
   "deployment": "As `separate-operators`, and every key declares `clock_skew` 0.5 s; the clocks are off by up to that. T's deadline is L = 1 s. Lean: `clocked`, `clockedWindow`, `worstClocks w`.",
   "run": "The PEP with AMEP 0.3.9's choices, as a gate that records its decisions (as `model-pep--recorded`).",

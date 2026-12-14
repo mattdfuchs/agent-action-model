@@ -12,8 +12,8 @@ tree: the value, the type it was retrieved as, and its full path from a root.
 `[ats:requisition/req-1042, panel, hris:employee/v-345]`. There are no per-kind fact
 structures.
 
-A signed fact is trusted until it expires and is never re-queried (decided
-2026-11-25). Status checks before expiry are an extension, not part of this
+A signed fact is trusted until it expires and is never re-queried, by design.
+Status checks before expiry are an extension, not part of this
 example.
 
 A path is a list of segments, root first. Ids contain `/`, so a joined string
@@ -21,8 +21,9 @@ would be ambiguous.
 
 ## AMEP
 
-AMEP v0.2 has no kind for a fact about an argument, and its signer roles (issuer,
-host, observer, approver) have none for a system of record (finding 8). Proposed:
+AMEP 0.3.9 has no kind for a fact about an argument, and its signer roles (issuer,
+host, observer, approver, agent; §12.5) have none for a system of record
+(`aria-amep.md` §1, X3 and X4). Proposed:
 
 ```json
 { "id": "f-7", "kind": "fact",
@@ -127,14 +128,18 @@ def World.agrees [ToVal α] (w : World) (c : Signed α) : Bool :=
   | some v => v == toVal c.value
   | none => false
 
-/-- The signature checks against the provider's key. Not modelled: the goals
-    check a fact's issuer, path, type and freshness (`At`), not its signature. -/
+/-- The signature checks against the provider's key. Assumed, not modelled:
+    signatures are outside what is proved. The goals check a fact's issuer,
+    path, type and freshness (`At`), not its signature. -/
 opaque SigOk : Signed α → Prop
 
 /-- Fresh at `now`: issued, not yet expired. -/
 def Signed.Fresh (c : Signed α) (now : Time) : Prop := c.iat ≤ now ∧ now < c.exp
 
-/-- The trust assumption. Each system of record signs only what is true. -/
+/-- The trust assumption. Each system of record signs only what is true.
+    Stated for the record and used by no theorem: the goals rely on it
+    informally (an act that passes its goal on honest facts is correct in the
+    world), and nothing here proves it. -/
 def Honest (w : World) : Prop :=
   ∀ (α : Type) [ToVal α] (c : Signed α) (now : Time),
     c.WellPlaced → c.Fresh now → SigOk c → w.resolve c.path = some (toVal c.value)

@@ -3,7 +3,7 @@
  "question": "d-1 is revoked after B's booking call is forwarded and before T executes it (within T's deadline L = 1 s), every party honest, one clock. How does AMEP read the booking?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence withL revokedInFlight { saas with gate := true }` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence withL revokedInFlight { saas with gate := true }` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Revocation: Revoked in flight, one clock",
   "deployment": "Each service is run by its own operator (ATS, HRIS, emailer and calendar are four other organisations); H's key names no operator; no key declares a clock skew. Lean: `saas`.",
   "run": "The PEP with the model's choices, as a gate that records its decisions: an `allow` or `deny` decision per call, bound to the call and its chain (§5.13.2), and a `not_executed` statement for each refused call (§5.14), signed by Acme's gateway.",

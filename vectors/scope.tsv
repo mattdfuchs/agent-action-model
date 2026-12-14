@@ -3,8 +3,11 @@
 # fragment: `revocation` = decoded and run by `lake exe amep-vectors`; `-` = not run.
 # scope: in = the model represents what the verdict turns on; partial = the concept is
 # modelled but the verdict turns on a detail the model abstracts; out = not modelled.
-# Outside the revocation fragment the model has no AMEP-shaped verdict: `in` means the
-# decision rests on modelled facts, not that the model returns AMEP's label.
+# This sorting is for the core suite's loader, which reads one invocation and only the
+# revocation fragment. Outside that fragment, `in` means the decision rests on modelled
+# facts, not that this loader returns AMEP's label. Whole packets (several calls, effects,
+# decisions and call statements) are judged by `lake exe amep-runs-check`
+# (AgentActivity/Evidence.lean), which so far is run on vectors/runs/, not on this suite.
 path	fragment	scope	area	invariant	expect	model	reason
 vectors/must-reject/a-board-s-revocation-signed-by-its-threshold-of-members.json	revocation	in	revocation	I6	violated	Revocation.lean (proof sets, §12.5.2)	decoded and run by amep-vectors (0.3.9 rules): distinct members against the threshold; short is set aside, not unverifiable
 vectors/must-reject/a-board-s-revocation-with-one-signature-that-does-not-verify.json	-	partial	revocation	I7	unresolved	Revocation.lean (proof sets, §12.5.2)	a body's proof set is modelled, but signatures are not verified: a proof with a signature counts as verified, so a copied signature is not caught

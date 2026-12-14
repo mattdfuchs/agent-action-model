@@ -11,8 +11,9 @@ packet, `<outdir>/<group>/<name>.json`. A group is one deployment's key set,
 written beside its packets as `<outdir>/<group>/keys-model.json` (ids, roles,
 operators, controllers, declared skews; no public keys). The packets name their
 signers' keys in `proof.kid` and leave `invocation_digest` and `chain_digest`
-empty: `tools/sign_runs.py` signs them with the group's test keys and fills the
-digests in.
+empty: `tools/sign_runs.py` signs them with deterministic test keys (public by
+construction: seed = SHA-256 of `amep-test-vector-key-v1:` + kid, as in AMEP's own
+vectors) and fills the digests in.
 
 Also writes `<outdir>/manifest.json`: for each packet, its group, case and
 variant, the Lean expression it is the `evidence` of, and the decision on each
@@ -27,10 +28,12 @@ operator also signs `not_executed` for each refused write or send,
 `Deployment.toolConfirmsRefusals`); `--no-facts` (the invocations do not carry
 `x-call` / `x-facts`).
 
-With `--cg`, the same packets with each deployment's keys named for the CG
-folder's single `keys.json` (`cgKeys`, HiringRun.lean): the groups' key sets
-then never give one id two entries. Only `proof.kid` and the key ids change.
-`tools/cg_folder.py` writes the folder's `from-the-model/` from them.
+With `--cg`, the same packets with each deployment's keys named for the single
+`keys.json` of the delegation-continuity test folder (`cgKeys`, HiringRun.lean):
+the groups' key sets then never give one id two entries. Only `proof.kid` and the
+key ids change. `tools/cg_folder.py` writes a `from-the-model/` selection from
+them, as prepared for the draft PR w3c-cg/agent-identity#8 (open, not merged; the
+W3C AI Agent Identity CG has not adopted AMEP).
 -/
 
 open AgentActivity AgentActivity.HiringRun Lean
@@ -51,7 +54,7 @@ structure Run where
 
 def Run.name (r : Run) : String := s!"{r.case_}--{r.variant}"
 
-/-- The run with its deployment's keys named for the CG folder (`cgKeys`). -/
+/-- The run with its deployment's keys named for the delegation-continuity folder (`cgKeys`). -/
 def Run.cg (r : Run) : Run := { r with dep := cgKeys r.dep, depE := s!"(cgKeys {r.depE})" }
 def Run.expr (r : Run) : String := s!"evidence {r.cfgE} {r.trE} {r.depE}"
 

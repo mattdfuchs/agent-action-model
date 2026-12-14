@@ -1,19 +1,40 @@
 # AMEP delegation continuity, written out in AMEP and ARIA
 
-This is the use case modelled in `AgentActivity/` (Lean), written out as the
-artifacts each party would produce: AMEP 0.3.5 objects with our proposed extensions,
-and the ARIA 1.0 side. The values are those of `AgentActivity/UseCase.lean`.
+*Independent work: not part of AMEP or ARIA, not endorsed by their authors, and not
+a work product of the W3C AI Agent Identity Community Group, which has not adopted
+AMEP.*
 
-- This is not the official AMEP specification; the extensions are proposals.
-- AMEP field names are 0.3.5's (stafordtituss/amep main @9c4f4a3, suite v0.3.12):
-  `grants` (§5.3), `args_digest` (§5.8), call statements (§5.14). The write-up was
-  first written against v0.2 (@031945b); the objects it uses have been checked
-  against 0.3.5, the rest of 0.3.5 not yet. Anything not in AMEP is marked
-  `// EXT Xn` and listed in §1.
+This is the use case modelled in `AgentActivity/` (Lean), written out as the
+artifacts each party would produce: AMEP 0.3.5 objects with our proposed extensions
+(not AMEP), and the ARIA 1.0 side. The values are those of
+`AgentActivity/UseCase.lean`.
+
+- This is not the AMEP specification; the extensions are proposals.
+- Versions. This write-up is a mapping onto AMEP 0.3.5. The code is pinned to
+  AMEP 0.3.9, and where the two differ for this use case, the 0.3.9 verdict is
+  given beside the 0.3.5 text.
+
+  | Part | AMEP version | Source |
+  |---|---|---|
+  | This write-up (objects, field names, §7's rows) | 0.3.5 (stafordtituss/amep @9c4f4a3, suite v0.3.12); first written against v0.2 (@031945b) | `grants` (§5.3), `args_digest` (§5.8), call statements (§5.14) |
+  | The revocation verdict, the after-the-fact verifier and the run vectors | 0.3.9 (tag v0.3.9, 17d9a6a) | `Revocation.lean`, `Evidence.lean`, `vectors/runs/` |
+
+  Two claims of the 0.3.5 text do not hold of the signed runs at 0.3.9. B's read
+  of the interviewer's free time through a view (step 6) is `violated` (I2):
+  AMEP has no views, so the read is outside d-1's grants (the runs
+  `correct-run-with-views--*`); without views, d-1 must name the panel's records
+  (`HiringRun.lean`, "Without views"). And row 7 of §7, another employee's
+  calendar, is refused by AMEP alone (`violated` I2, the runs `swapped-calendar--*`).
+  Anything not in AMEP is marked `// EXT Xn` and listed in §1.
 - ARIA terms (scope strings, `delegationDepth`, `maxDelegationDepth`, `hitlRequired`,
   Bitstring Status List, holder keys, RFC 9421 request signing) are ARIA 1.0's
-  (§4, §6, §7). The JSON layout of the ARIA objects in §4 is illustrative. Check the
-  field names against the ARIA 1.0 text before quoting them.
+  (§4, §6, §7). The JSON layout of the ARIA objects in §4 is illustrative. Field
+  names are illustrative and unchecked against ARIA 1.0.
+- Identifiers. The parties' DIDs are those of the runs (`HiringRun.lean`): A is
+  `did:aria:acme.example:hiring-agent`, B `did:aria:acme.example:scheduling-agent`.
+  The short key ids here (`issuer-1`, `h-1`, `host-a`, `host-b`, `ats-1`, …) are
+  this write-up's; the runs use the delegation-continuity folder's ids (§3 maps
+  them).
 - Signatures are shown as `"…"`. Times are integers, as in the AMEP interop vectors.
 - The code blocks are `jsonc`: JSON with `//` comments, which are not part of the
   objects.
@@ -47,15 +68,15 @@ Contents:
 | X10 | **Denies as paths to a condition**: a deny is a path from the act's resource, through references, ending in a condition on a value, role-relative: `deny: interviewer.level = executive`. A child must keep every parent deny. A deny is discharged only by a positive signed fact at its path whose value differs: the `level` fact is required, not checked if present. | AMEP's `deny_resources` is a prefix of resource names (`calendar:interview/executive/*`). It relies on a naming convention, the untrusted namer decides the name, and the condition lies on the far side of a reference (interview → interviewer → level), which prefix patterns cannot reach. | — (not modelled. The scenario's executive rule, its example, turned out to be H's instruction in the prompt rather than authority; see §5, step 5) |
 | X11 | **The caller as a recipient**: a flow `<class>(<subject>)->caller` is data returned into the invoking agent's context. Grants say whether the agent may see it; the task grants none. | AMEP's recipient classes have no class for the agent's context, so "may cause, but may not see" cannot be stated, and lineage only detects a leak at the next egress. | `Role.caller` |
 | X12 | **Tool contracts**: an interpretation carries the tool's published type: its action, its effect class, the flows it releases to which roles, and the flows it returns to the caller. It also declares its `bindings`: for each argument backed by a fact, the path of that fact relative to the invocation's resource (`resource`, `resource/slot`, or a role such as `role:candidate`, X6), so that the PEP and an auditor know which fact each argument must equal (X5). A contract fits a grant when its action is granted, its effect class is at or below the grant's `ceiling`, and its flows are granted. The PEP checks the call against it before execution; the effect receipt must be the contract instantiated with the call's bindings. | The chain must carry the right to *cause* `pii(candidate)->candidate`, but no agent on it should read the PII. The tool reads it from the system of record; the contract fixes where it goes. | `Contract`, `CallOk`, `Conforms`, `conforming_effect_granted`; the bindings are `BookingInput.call` |
-| X13 | **Signer identity**: every `kid` is a resolvable key id whose controller is a party, and the verifier checks that the controller is the party the object says acted, as well as the role. For a person without a DID, the HRIS attests the key as a fact at `hris:person/<id>/keys/<kid>` (X3). | An AMEP proof names a key, not a party. 0.3.5's `operator` (§12.5) maps a key to an organisation, but nothing checks that the key's controller is the party the object says acted. Nothing ties `h-1` to H. | — (chain layer, not yet modelled) |
+| X13 | **Signer identity**: every `kid` is a resolvable key id whose controller is a party, and the verifier checks that the controller is the party the object says acted, as well as the role. For a person without a DID, the HRIS attests the key as a fact at `hris:person/<id>/keys/<kid>` (X3). | An AMEP proof names a key, not a party. 0.3.5's `operator` (§12.5) maps a key to an organisation, but nothing checks that the key's controller is the party the object says acted. Nothing ties `h-1` to H. | `HiringRun.controllerOf`, `signersWith` (keys resolve to parties; checked by the run's PEP) |
 | X14 | **Proposals**: `kind: "proposal"`, signed by the party asking for an authority object: the principal for a mandate (to the issuer), the parent's subject for a delegation. The object issued carries `proposal: <digest>`, and its claims, subject or delegate, and parent must equal the proposal's. | The trace cannot show that H asked for m-1, or that A asked for d-1. The signer of the result is not the party who asked. | — |
-| X15 | **Who may sign a delegation**: its signer is bound to the parent's subject (`subject_agent`, or the parent delegation's `delegate`) or to the root mandate's principal, and its proposer, when there is one, is the parent's subject. A delegation names its `delegate` (an AMEP field, optional there, here required). | §5.5 says "signed by the delegating party" but does not say who that may be for a given parent, so any `issuer`-role key could sign a child of m-1. | — |
-| X16 | **The actor's own signature on an invocation**: `actor_proof`, by the actor's holder key over the invocation body, beside the host's `proof`. The actor must be the delegate of the invocation's `authority_ref`. | Invocations are signed by the host. The actor's own signature is only in the ARIA HTTP request, which the packet does not keep. | — |
+| X15 | **Who may sign a delegation**: its signer is bound to the parent's subject (`subject_agent`, or the parent delegation's `delegate`) or to the root mandate's principal, and its proposer, when there is one, is the parent's subject. A delegation names its `delegate` (an AMEP field, optional there, here required). | §5.5 says "signed by the delegating party" but does not say who that may be for a given parent, so any `issuer`-role key could sign a child of m-1. (AMEP 0.3.9 §5.5 rule 1 now names the parent's holder or the root mandate's `issuer`; the model's rule is stricter: see `HiringRun.lean`, "Should X15 admit the root mandate's issuer?") | `HiringRun.signersWith`, `pep_calls_ok`; `Capability.lean` (the capability chain) |
+| X16 | **The actor's own signature on an invocation**: `actor_proof`, by the actor's holder key over the invocation body, beside the host's `proof`. The actor must be the delegate of the invocation's `authority_ref`. | Invocations are signed by the host. The actor's own signature is only in the ARIA HTTP request, which the packet does not keep. (AMEP 0.3.9 has `actor_proof`, §5.8.4, since v0.3.13.) | `HiringRun.actorWith`, `pep_calls_ok` |
 | X17 | **The performer signs**: a tool's contract is its own object, `kind: "contract"`, signed by the tool's provider (new role `provider`); the interpretation cites it by digest. An effect is recorded by the party that performed it, or, where the performer signs nothing (an external API), by a fact whose origin is the performer, warranted by a party other than the actor: whoever dereferenced the performer's handle (`backend_receipt`). Its strength, weakest last: the performer's signature, a TLS attestation of the performer's reply, an independent fetcher. This adds to I10 ("other than the actor") and does not replace it: when the actor is the performer, only I10 gives independence. | The contracts were signed by host-B, B's own side, and the offer's effect by the ATS, though the emailer sent it. I10 accepts any observer other than the actor, and an observer that did not perform the effect can attest the call, not the effect. | `Contract` (unsigned) |
-| X18 | **The intent on the chain**: the mandate states the principal's capabilities; the intent is a chain element (`parent`, `subject_agent`, checked by I1) directly below it, and every invocation's chain passes through exactly one; `intent_ref` and `derivation` are withdrawn. The intent carries signed `provenance`: `ui` (signed by the principal) or `interpreted` (the interpreter's X14 proposal citing `prompt_ref`, confirmed by the principal's signature). | The IntentCertificate has no parent and is never checked against the mandate; it applies only when the invocation cites it, which the agent's host decides; `confirmed` is an unsigned label. Prompt → intent, the riskiest interpretation, has no evidence. It is also how an instruction that is not authority becomes traceable: H's "shortlisted" and "not an executive" are in the prompt, not the claims (§5, steps 2–3 and 5). The intent records that H gave them; `purpose`, which ⊑ keeps when the parent binds one, carries them down the chain; whether an agent applied one is judged from the facts it read before acting. | — (backlog) |
+| X18 | **The intent on the chain**: the mandate states the principal's capabilities; the intent is a chain element (`parent`, `subject_agent`, checked by I1) directly below it, and every invocation's chain passes through exactly one; `intent_ref` and `derivation` are withdrawn. The intent carries signed `provenance`: `ui` (signed by the principal) or `interpreted` (the interpreter's X14 proposal citing `prompt_ref`, confirmed by the principal's signature). | The IntentCertificate has no parent and is never checked against the mandate; it applies only when the invocation cites it, which the agent's host decides; `confirmed` is an unsigned label. Prompt → intent, the riskiest interpretation, has no evidence. It is also how an instruction that is not authority becomes traceable: H's "shortlisted" and "not an executive" are in the prompt, not the claims (§5, steps 2–3 and 5). The intent records that H gave them; `purpose`, which ⊑ keeps when the parent binds one, carries them down the chain; whether an agent applied one is judged from the facts it read before acting. | — (not modelled) |
 | X19 | **Actions typed by their object**: the namespace registry (X1) gives each non-read action the node type it acts on, and the one field it writes if it writes a field: `ats.interview.write` → `Interview.interviewer`; `calendar.book` and `communication.send_to_subject` → `Interview`. A grant holding the action permits it only on covered paths of that shape. A field no action names is written by its system of record alone: the interview's `slot`, from the candidate's reply. | AMEP 0.3's `grants` (§5.3) confine each action to its own grant's resources, and d-1 uses them (three grants, step 4). That does not reach the field. Resources are prefixes, so a grant over the interview covers its `slot` and its fields: holding `calendar.book` there would permit booking the `slot` field, and holding `ats.interview.write` there would permit writing the slot, which lets the agent choose for the candidate. Nor does it help a wildcard grant such as m-1's `req-1042/**`, where `ats.interview.write` reaches every interview's slot. Exact-path resources would let a grant name `…/i-354/interviewer` alone, making part of X19 expressible per grant; the rest, what each action acts on, is a fact about the schema and belongs with X1. | `actionTargets`, `ActsOn`, `Claims.Permits` |
 
-Signed facts are trusted until they expire and are never re-queried (decided).
+Signed facts are trusted until they expire and are never re-queried: a design choice.
 Revocation before expiry, through a status entry per node with epochs rippling up
 owned edges, is a further extension and is not used here.
 
@@ -139,7 +160,7 @@ controller is a party:
 |---|---|---|---|
 | `issuer-1` | `did:web:auth.acme.example#issuer-1` | the mandate issuer | its DID document |
 | `h-1` | `hris:person/H/keys/h-1` | H | fact f-11, signed by the HRIS (EXT X13) |
-| `a-holder` | `did:aria:acme.example:recruiting-agent#holder` | A | A's agent record (ARIA) |
+| `a-holder` | `did:aria:acme.example:hiring-agent#holder` | A | A's agent record (ARIA) |
 | `b-holder` | `did:aria:acme.example:scheduling-agent#holder` | B | B's agent record (ARIA) |
 | `host-a`, `host-b` | `did:web:host-a.acme.example#host-a`, `did:web:host-b.acme.example#host-b` | A's and B's hosts | their DID documents |
 | `ats-1`, `hris-1`, `cal-1` | `did:web:ats.acme.example#ats-1`, … | the ATS, the HRIS, T | their DID documents |
@@ -155,6 +176,17 @@ controller is a party:
 
 `comm-1` assumes the emailer is a service of its own. If the ATS operates it,
 `comm-1` is `ats-1` (open, see §8).
+
+The runs (`HiringRun.lean`, `vectors/runs/`) use the delegation-continuity
+folder's key ids and add their own. The correspondence:
+
+| Here | In the runs | Note |
+|---|---|---|
+| `issuer-1` | `aria-acme-issuer` (Acme's issuing key, m-1's `issuer`) | the runs keep the folder's `issuer-1`, which names no controller, for one comparison case |
+| `h-1` | `hr-lead` | H's key; its controller is `did:web:acme.example:people:hr-lead` |
+| `host-a`, `a-holder` | `aria-hiring-agent-host` | the runs have one key per agent host; there is no separate holder key (X16 is checked as the host key's controller) |
+| `host-b`, `b-holder` | `aria-scheduling-agent-host` | as above |
+| `ats-1`, `hris-1`, `cal-1`, `comm-1` | `aria-ats-service`, `aria-hris-service`, `aria-calendar-service`, `aria-emailer-service` | observers only: the runs carry no facts as AMEP objects, so no `warrantor` role |
 
 | Object | Produced by | Signed by | Role (§12.5, with extensions) |
 |---|---|---|---|
@@ -176,7 +208,7 @@ controller is a party:
 
 ```jsonc
 // illustrative layout; ARIA 1.0 §4
-{ "id": "did:aria:acme.example:recruiting-agent",          // A, on host-A
+{ "id": "did:aria:acme.example:hiring-agent",          // A, on host-A
   "principal": "hris:person/H",
   "holderKey": { "kty": "OKP", "crv": "Ed25519", "x": "…" },
   "scopes": ["ats:requisition:read", "ats:interview:write", "calendar:freebusy:read",
@@ -263,7 +295,7 @@ H asks the issuer for the mandate, naming the agent and the claims:
 { "id": "r-1", "kind": "proposal", "for": "mandate",           // EXT X14
   "proposer": "hris:person/H",
   "principal": "hris:person/H",
-  "subject_agent": "did:aria:acme.example:recruiting-agent",
+  "subject_agent": "did:aria:acme.example:hiring-agent",
   "claims": { … },                                              // exactly m-1's claims
   "proof": { "kid": "h-1", "alg": "Ed25519", "sig": "…" } }     // H (EXT X13, fact f-11)
 ```
@@ -275,7 +307,7 @@ principal, and issues:
 { "id": "m-1", "kind": "mandate",
   "principal": "hris:person/H",
   "issuer": "did:web:auth.acme.example",
-  "subject_agent": "did:aria:acme.example:recruiting-agent",
+  "subject_agent": "did:aria:acme.example:hiring-agent",
   "proposal": "sha256(canon(r-1))",                             // EXT X14
   "claims": {                                                  // one grant, in the plain form (§5.3)
     "actions": ["ats.read", "ats.interview.create", "ats.interview.write",
@@ -333,14 +365,14 @@ A, m-1's subject, proposes d-1:
 
 ```jsonc
 { "id": "p-1", "kind": "proposal", "for": "delegation",        // EXT X14
-  "proposer": "did:aria:acme.example:recruiting-agent",
+  "proposer": "did:aria:acme.example:hiring-agent",
   "parent": "m-1",
   "delegate": "did:aria:acme.example:scheduling-agent",
   "claims": { … },                                              // exactly d-1's claims
   "proof": { "kid": "a-holder", "alg": "Ed25519", "sig": "…" } }
 ```
 
-H signs it. By signing, H approves exactly what A proposed (decided 2026-11-29):
+H signs it. By signing, H approves exactly what A proposed (a design choice):
 
 ```jsonc
 { "id": "d-1", "kind": "delegation", "parent": "m-1",
@@ -711,7 +743,9 @@ The extensions add, for each invocation with `fact_refs`:
 | The values satisfy the action's conditions. | the rest of `CanBook` |
 | The declared resource is the one the grant names, and the action is in the grant. | `leaf` conjuncts |
 
-And, for who did what (none of it in the Lean yet):
+And, for who did what. X13, X15 and X16 are checked by the run's PEP in
+`HiringRun.lean` (`signersWith`, `actorWith`, proved of every forwarded call by
+`pep_calls_ok`); X14 and X17 are not modelled:
 
 | Check | Extension |
 |---|---|
@@ -756,19 +790,24 @@ refuses it).
 
 Against AMEP 0.3.5 alone, without the extensions: rows 2, 9, 10 and 14 are refused
 where the declared resource or action itself falls outside d-1 (I2), row 15 by
-§5.3's grants, and the first half of row 16 by §5.14 rule 3. Every other row
-produces a packet whose AMEP checks pass (and 4 should): the declared action and
-resource are within d-1, and nothing in the packet ties the arguments to facts,
-constrains the slot, or says what may be seen through a reference. Changing a signed value in place is a forgery, refused by the
-signature check (modelled as `SigOk`, not yet wired into `CanBook`).
+§5.3's grants, and the first half of row 16 by §5.14 rule 3. At AMEP 0.3.9, row 7
+is refused as well (`violated` I2 in the signed runs, `swapped-calendar--*`):
+with no views, another employee's calendar is outside d-1's grants (and so,
+under d-1 as written here, is the right one: see the version note above). Every
+other row produces a packet whose AMEP checks pass (and 4 should): the declared
+action and resource are within d-1, and nothing in the packet ties the arguments
+to facts, constrains the slot, or says what may be seen through a reference.
+Changing a signed value in place is a forgery, refused by the signature check,
+which the model assumes (`SigOk`) rather than proves.
 
 ---
 
 ## 8. Gaps this write-up exposed, and how they were settled
 
 Writing the packet out turned up three things the Lean model did not say. The
-first two are now in the Lean (`Acts.lean`, `Intent.lean`) and checked in
-`UseCase.lean`. The third is written up here and is not yet in the Lean.
+first two are in the Lean (`Acts.lean`, `Intent.lean`) and checked in
+`UseCase.lean`. The third is in the Lean in part: X13, X15 and X16 in the run's
+PEP (`HiringRun.lean`); X14 and X17 are written up here only.
 
 1. **B's free/busy read (step 6) was outside d-1.** d-1 covers i-354's owned tree.
    T's free/busy record is a separate root, reached i-354 → interviewer (ref) →
@@ -802,14 +841,15 @@ first two are now in the Lean (`Acts.lean`, `Intent.lean`) and checked in
    delegation names its delegate and is signed by the parent's subject or the
    root's principal; the actor signs its own invocations; contracts and effects
    are signed by whoever provides or performs them. H signing d-1 is H's approval
-   of A's proposal; no separate approval object (decided). **Open:** whether the
+   of A's proposal; no separate approval object (a design choice). **Open:** whether the
    signer of an authority object may narrow what was proposed (here it must
    equal it); who operates the emailer (here a service of its own, `comm-1`);
-   and the chain layer in the Lean, which would check all of this.
+   and X14 and X17 in the Lean (X13, X15 and X16 are checked by the run's PEP,
+   `HiringRun.lean`).
 
 ## 9. Lean ↔ AMEP ↔ ARIA
 
-| Lean (`AgentActivity/`) | AMEP 0.3.5 + extensions | ARIA 1.0 |
+| Lean (`AgentActivity/`) | AMEP 0.3.5 objects, with proposed extensions (not AMEP) | ARIA 1.0 |
 |---|---|---|
 | `Person`, `Employee`, … (ids) | resource path segments (X2) | DIDs for agents only |
 | `fields`, `typeAt`, `coveredBy` | schema registry (X1), `**` (X2) | — |

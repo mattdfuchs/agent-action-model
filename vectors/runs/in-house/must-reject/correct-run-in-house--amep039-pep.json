@@ -3,7 +3,7 @@
  "question": "With Acme running the ATS itself, is the ATS write (i-1) corroborated by anyone independent?",
  "aria": "ARIA principal DIDs as key operators decide whether a record is independent (I10)",
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { profile := amep039 } correctRunFlat inHouse` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { profile := amep039 } correctRunFlat inHouse` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Correct run: Run in-house",
   "deployment": "Acme runs the ATS and the emailer itself; the candidate's mail provider, another ARIA principal, also signs a receipt for the offer. No skews. Lean: `inHouse`.",
   "run": "The PEP with AMEP 0.3.9's choices (`amep039`). A refused call is not sent and leaves nothing in the packet.",

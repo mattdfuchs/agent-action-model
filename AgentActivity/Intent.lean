@@ -5,7 +5,7 @@ set_option linter.unusedSimpArgs false
 /-!
 # The intent: what H authorized, and what a correct result is
 
-H, the hiring manager and owner of req-1042, asks A: "schedule an interview for a
+H, the HR lead and owner of req-1042, asks A: "schedule an interview for a
 shortlisted candidate on req-1042, with someone from the panel, inside window W,
 for L minutes." A delegates one interview to B.
 
@@ -212,7 +212,7 @@ def View.wellTyped (vs : List View) (v : View) : Bool :=
     a claim set without one constrains nothing there. The constraint language is
     for the facts-layer profile. The first form is ordered comparisons on
     an interval, the simplest form that still narrows decidably. Caveats are at claim
-    level, not inside a grant: AMEP 0.3.5 §5.3 makes a grant that is not exactly
+    level, not inside a grant: AMEP 0.3.9 §5.3 makes a grant that is not exactly
     `{actions, resources}` malformed. The forms after `capability` (membership
     in a set, an amount range, line items) are the ones AP2's open-mandate
     constraints need (`AP2.lean`); they narrow by conjunction like the rest. -/

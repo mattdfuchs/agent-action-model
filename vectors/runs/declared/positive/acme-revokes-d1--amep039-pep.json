@@ -3,7 +3,7 @@
  "question": "d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { profile := amep039 } middleHopRevokedByAcme declared` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { profile := amep039 } middleHopRevokedByAcme declared` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Revocation: Acme revokes d-1 (no standing)",
   "deployment": "Each service is run by its own operator and every key declares `clock_skew` 0.5 s. The key set also has the four tools' operators' keys, which sign `not_executed` in the `--tool-confirms` runs. Lean: `declared` and its variants.",
   "run": "The PEP with AMEP 0.3.9's choices (`amep039`). A refused call is not sent and leaves nothing in the packet.",
@@ -19,7 +19,8 @@
    "outcome": "violated",
    "invariant": "I6"
   },
-  "disagreement": null
+  "disagreement": null,
+  "setting": "Who may revoke: the model's profile honours any revocation (`honourAnyRevocation`), so it refuses i-4; AMEP 0.3.9 honours only a revocation whose signer has standing (§5.12.5), and Acme has none over d-1."
  },
  "expect": {
   "outcome": "preserved",

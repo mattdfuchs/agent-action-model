@@ -611,9 +611,10 @@ checkout.
 
 The check after the fact (the OpenID AIIM agentic-commerce use case, case 7):
 "Where only the merchant's figure for the charge exists, the result afterwards
-is 'not established'"; in the proposed amendment, "within the mandate" needs
-"the payment provider's receipt, naming who was paid and in which role". The
-outcomes are the use case's: within the mandate, outside it, not established. -/
+is 'not established'". We also check a stricter reading of case 7 (ours, not
+the use case's text), under which "within the mandate" needs "the payment
+provider's receipt, naming who was paid and in which role". The outcomes are
+the use case's: within the mandate, outside it, not established. -/
 
 /-- `checkout_receipt.json`. -/
 structure CheckoutReceipt where
@@ -649,7 +650,7 @@ deriving Repr
 
 /-- Who checks, and against what: the user's key, the merchant's, the keys of
     payment processors (parties that move money), and whether "within" needs
-    the payee's role (the proposed case-7 wording). -/
+    the payee's role (the stricter reading of case 7). -/
 structure Audit where
   user        : String
   merchantKey : String
@@ -723,9 +724,11 @@ theorem within_needs_processor (au : Audit) (r : Record) (h : afterwards au r = 
           exact ⟨pr, hpr, hc.1.1.1, hc.1.1.2, hc.1.2, hc.2, by simpa using hcov⟩
     · cases h
 
-/-- **AP2 cannot reach "within" under the proposed case 7**: with the payee's
-    role required, the result is never "within", since neither receipt nor
-    mandate names a role. -/
+/-- **AP2 cannot reach "within" under the stricter reading of case 7**: with
+    the payee's role required, the result is never "within", since neither
+    receipt nor mandate names a role. True by construction: `afterwards` has no
+    role to find, so this records what AP2's objects lack rather than a property
+    of a check. -/
 theorem role_required_never_within (au : Audit) (r : Record) (h : au.needRole = true) :
     afterwards au r ≠ .within := by
   unfold afterwards

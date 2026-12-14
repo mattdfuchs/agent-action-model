@@ -3,7 +3,7 @@
  "question": "d-1 is signed by B, its own delegate. Is it admitted?",
  "aria": "who may delegate is decided by ARIA identities (key controllers)",
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false } (d1SignedBy \"aria-scheduling-agent-host\") declared` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { pep := false } (d1SignedBy \"aria-scheduling-agent-host\") declared` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Who signs d-1, and who acts: Signed by B",
   "deployment": "Each service is run by its own operator and every key declares `clock_skew` 0.5 s. The key set also has the four tools' operators' keys, which sign `not_executed` in the `--tool-confirms` runs. Lean: `declared` and its variants.",
   "run": "No PEP: B is subverted, and every call is sent and executed.",

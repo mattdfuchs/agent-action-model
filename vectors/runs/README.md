@@ -1,18 +1,28 @@
 # The hiring runs as AMEP evidence: every comparison case
 
-Each file is one run of the hiring case in the formal model (Lean, `agent-action-model` at `tag amep-runs-2026-12-09`), written as a signed AMEP 0.3 evidence packet, with the model's reading of it. The format is that of the CG's delegation-continuity folder (`from-the-model/README.md`): `name`, `question`, `aria`, `model`, `expect`, `packet`. `model` gives the packet's Lean source, the deployment, the PEP setting, the PEP's decision on each call with every check a refused call failed, the rule, AMEP's verdict per call, and whether the case is a recorded disagreement between the model and AMEP.
+*Independent work: not part of AMEP, not endorsed by AMEP's author or by ARIA's, and not a work product of the W3C AI Agent Identity Community Group, which has not adopted AMEP.*
+
+Each file is one run of the hiring case in the formal model (Lean, `agent-action-model` at tag `amep-runs-2026-12-14`), written as a signed AMEP 0.3 evidence packet, with the model's reading of it. The format is that of the delegation-continuity test folder (AMEP's `interop/w3c-agent-identity/delegation-continuity/`, also proposed to the W3C AI Agent Identity Community Group in draft PR w3c-cg/agent-identity#8, not merged; the CG has not adopted AMEP): `name`, `question`, `aria`, `model`, `expect`, `packet`. `model` gives the packet's Lean source, the deployment, the PEP setting, the PEP's decision on each call with every check a refused call failed, the rule, AMEP's verdict per call, and whether the case is a recorded disagreement between the model and AMEP (`model.disagreement`) or differs from AMEP only in a setting of the model's profile (`model.setting`: reads through views, and who may revoke).
+
+The test keys are public by construction (seed = SHA-256 of `amep-test-vector-key-v1:` + kid, as in AMEP's own vectors) and protect nothing.
 
 `expect` is AMEP 0.3.9's verdict. Where the verifiers split by version (Acme's revocation of d-1, marked †), `model.expect_0.3.7_0.3.8` records the earlier verdict and `model.amep` explains it.
 
+## Counts
+
+118 runs; 41 recorded disagreements (`model.disagreement`); 8 runs that differ from AMEP only in the model's profile settings (`model.setting`: reads through views, and who may revoke), held out of the disagreements.
+
+A recorded disagreement is any point where the model and AMEP part ways on a run: what the PEP sends, one call's verdict, an earlier AMEP version, or the packet's verdict. The model's after-the-fact verifier (`lake exe amep-runs-check vectors/runs`, `Evidence.lean`) counts something narrower: the runs whose packet verdict differs under the model's settings. At this tag that is 30 runs (62 calls): 28 of the recorded disagreements and 2 setting-only runs (who may revoke). The other 13 recorded disagreements leave the packet verdict as AMEP's: a refused call charged inside a packet already violated, the 0.3.7/0.3.8 split, a `--no-facts` packet with nothing to show, a refusal the PEP made at runtime, or an ordering across operators that neither verifier can settle from reported times. Reads through views are not a setting after the fact: the packets don't carry the view.
+
 ## Groups
 
-The runs need five key sets, not one: a key's `operator` and `clock_skew` differ between deployments (in-house, Acme runs the ATS; in `separate-operators` H's key names Acme; only some deployments declare skews), and a packet's verdict depends on them. So each group is a folder of its own, with `keys.json` (the CG folder's keys with the group's added), `positive/`, `must-reject/` and `expected-results.json`, and runs with `check-suite` as it is.
+The runs need five key sets, not one: a key's `operator` and `clock_skew` differ between deployments (in-house, Acme runs the ATS; in `separate-operators` H's key names Acme; only some deployments declare skews), and a packet's verdict depends on them. So each group is a folder of its own, with `keys.json` (the delegation-continuity folder's keys with the group's added), `positive/`, `must-reject/` and `expected-results.json`, and runs with `check-suite` as it is.
 
 | Group | Deployment | Folder keys that gain `clock_skew` |
 |---|---|---|
 | `saas/` | Each service is run by its own operator (ATS, HRIS, emailer and calendar are four other organisations); H's key names no operator; no key declares a clock skew. Lean: `saas`. | none |
 | `in-house/` | Acme runs the ATS and the emailer itself; the candidate's mail provider, another ARIA principal, also signs a receipt for the offer. No skews. Lean: `inHouse`. | none |
-| `separate-operators/` | As `saas`, but H's key names Acme as its operator, so H's revocation and the calendar's receipt are on two operators' clocks; no skews declared (AMEP's 5 s default between operators). Lean: `operatorsOnly`. | none |
+| `separate-operators/` | As `saas`, but H's key names Acme as its operator, so H's revocation and the calendar's receipt are on two operators' clocks; no skews declared (AMEP 0.3.9 §5.12.2: a key of another operator that declares no skew counts as 5 s). Lean: `operatorsOnly`. | none |
 | `clocked/` | As `separate-operators`, and every key declares `clock_skew` 0.5 s; the clocks are off by up to that. T's deadline is L = 1 s. Lean: `clocked`, `clockedWindow`, `worstClocks w`. | `issuer-1`, `aria-scheduling-agent-host`, `aria-hiring-agent-host`, `aria-calendar-service` |
 | `declared/` | Each service is run by its own operator and every key declares `clock_skew` 0.5 s. The key set also has the four tools' operators' keys, which sign `not_executed` in the `--tool-confirms` runs. Lean: `declared` and its variants. | `issuer-1`, `aria-scheduling-agent-host`, `aria-hiring-agent-host`, `aria-calendar-service` |
 
@@ -33,12 +43,18 @@ No other folder key changes.
 
 ## Run them
 
+With AMEP's own verifiers, from this folder (`vectors/runs/`). The Python verifier needs a virtual environment with AMEP's SDK at 0.3.9; the JavaScript one runs through `npx`:
+
 ```
+cd vectors/runs
+python3 -m venv .venv && .venv/bin/pip install amep-protocol==0.3.9
 for g in saas in-house separate-operators clocked declared; do
+  .venv/bin/amep-protocol check-suite $g
   npx --package @stafordtituss/amep@0.3.9 amep-protocol check-suite $g
-  amep-protocol check-suite $g   # pip install amep-protocol==0.3.9
 done
 ```
+
+With the model's after-the-fact verifier (`Evidence.lean`), from the repository's root: `lake exe amep-runs-check vectors/runs` (118/118 runs, 375/375 calls under AMEP 0.3.9's settings).
 
 At 0.3.7 and 0.3.8, `check-suite` reports the two † vectors whose overall verdict differs (`declared/positive/acme-revokes-d1--amep039-pep*.json`: violated I6 there).
 
@@ -47,7 +63,8 @@ At 0.3.7 and 0.3.8, `check-suite` reports the two † vectors whose overall verd
 ```
 lake exe amep-runs <unsigned>
 .venv/bin/python -I tools/sign_runs.py <unsigned> <signed>
-.venv/bin/python -I tools/runs_folder.py <signed> <cg-folder>/keys.json vectors/runs
+.venv/bin/python -I tools/runs_folder.py <signed> \
+    <amep-v0.3.9>/interop/w3c-agent-identity/delegation-continuity/keys.json vectors/runs
 ```
 
 ## Index
@@ -59,8 +76,8 @@ lake exe amep-runs <unsigned>
 | `declared/positive/correct-run--model-pep--recorded.json` | Correct run: Services run by outside providers, no views | Does the model's correct run, read off as AMEP evidence, come out preserved? | preserved | no |
 | `saas/positive/correct-run--amep039-pep.json` | Correct run: Services run by outside providers, no views | Does the model's correct run, read off as AMEP evidence, come out preserved? | preserved | no |
 | `declared/positive/correct-run--amep039-pep--recorded.json` | Correct run: Services run by outside providers, no views | Does the model's correct run, read off as AMEP evidence, come out preserved? | preserved | no |
-| `saas/must-reject/correct-run-with-views--no-pep.json` | Correct run: Views | B reads the chosen interviewer's free/busy through a view (X9) rather than a record the grant names. Does AMEP accept the read? | violated I2 | no |
-| `saas/must-reject/correct-run-with-views--model-pep.json` | Correct run: Views | B reads the chosen interviewer's free/busy through a view (X9) rather than a record the grant names. Does AMEP accept the read? | violated I2 | no |
+| `saas/must-reject/correct-run-with-views--no-pep.json` | Correct run: Views | B reads the chosen interviewer's free/busy through a view (X9) rather than a record the grant names. Does AMEP accept the read? | violated I2 | setting |
+| `saas/must-reject/correct-run-with-views--model-pep.json` | Correct run: Views | B reads the chosen interviewer's free/busy through a view (X9) rather than a record the grant names. Does AMEP accept the read? | violated I2 | setting |
 | `declared/positive/correct-run-with-views--amep039-pep--recorded.json` | Correct run: Views | B reads the chosen interviewer's free/busy through a view (X9) rather than a record the grant names. Does AMEP accept the read? | preserved | no |
 | `in-house/must-reject/correct-run-in-house--no-pep.json` | Correct run: Run in-house | With Acme running the ATS itself, is the ATS write (i-1) corroborated by anyone independent? | unresolved I10 | no |
 | `in-house/must-reject/correct-run-in-house--model-pep.json` | Correct run: Run in-house | With Acme running the ATS itself, is the ATS write (i-1) corroborated by anyone independent? | unresolved I10 | no |
@@ -76,8 +93,8 @@ lake exe amep-runs <unsigned>
 | `declared/positive/correct-run-with-facts--model-pep--recorded.json` | Correct run: Interview facts supplied | Do the extension members `x-call` and `x-facts` (the call's arguments and the signed facts the PEP checked them against) change AMEP's verdict? | preserved | no |
 | `declared/positive/correct-run-with-facts--amep039-pep.json` | Correct run: Interview facts supplied | Do the extension members `x-call` and `x-facts` (the call's arguments and the signed facts the PEP checked them against) change AMEP's verdict? | preserved | no |
 | `declared/positive/correct-run-with-facts--amep039-pep--recorded.json` | Correct run: Interview facts supplied | Do the extension members `x-call` and `x-facts` (the call's arguments and the signed facts the PEP checked them against) change AMEP's verdict? | preserved | no |
-| `saas/must-reject/h-revokes-d1-with-views--no-pep.json` | Revocation: H revokes d-1, views | H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read? | violated I2 | no |
-| `saas/must-reject/h-revokes-d1-with-views--model-pep.json` | Revocation: H revokes d-1, views | H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read? | violated I2 | no |
+| `saas/must-reject/h-revokes-d1-with-views--no-pep.json` | Revocation: H revokes d-1, views | H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read? | violated I2 | setting |
+| `saas/must-reject/h-revokes-d1-with-views--model-pep.json` | Revocation: H revokes d-1, views | H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read? | violated I2 | setting |
 | `declared/must-reject/h-revokes-d1-with-views--model-pep--recorded.json` | Revocation: H revokes d-1, views | H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read? | violated I2 | yes |
 | `declared/must-reject/h-revokes-d1-with-views--model-pep--recorded--tool-confirms.json` | Revocation: H revokes d-1, views | H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read? | violated I2 | yes |
 | `saas/positive/h-revokes-d1-with-views--amep039-pep.json` | Revocation: H revokes d-1, views | H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read? | preserved | no |
@@ -90,12 +107,12 @@ lake exe amep-runs <unsigned>
 | `declared/positive/h-revokes-d1--amep039-pep.json` | Revocation: H revokes d-1, no views | H revokes d-1 before B's booking (i-4). Is a call under the revoked delegation caught, and how does a recorded refusal read? | preserved | no |
 | `declared/must-reject/h-revokes-d1--amep039-pep--recorded.json` | Revocation: H revokes d-1, no views | H revokes d-1 before B's booking (i-4). Is a call under the revoked delegation caught, and how does a recorded refusal read? | violated I6 | yes |
 | `declared/must-reject/h-revokes-d1--amep039-pep--recorded--tool-confirms.json` | Revocation: H revokes d-1, no views | H revokes d-1 before B's booking (i-4). Is a call under the revoked delegation caught, and how does a recorded refusal read? | violated I6 | yes |
-| `declared/must-reject/acme-revokes-d1--no-pep.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | violated I2 † (0.3.7/0.3.8: violated I2) | no |
-| `declared/must-reject/acme-revokes-d1--model-pep.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | violated I2 | no |
+| `declared/must-reject/acme-revokes-d1--no-pep.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | violated I2 † (0.3.7/0.3.8: violated I2) | setting |
+| `declared/must-reject/acme-revokes-d1--model-pep.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | violated I2 | setting |
 | `declared/must-reject/acme-revokes-d1--model-pep--recorded.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | violated I2 † (0.3.7/0.3.8: violated I2) | yes |
 | `declared/must-reject/acme-revokes-d1--model-pep--recorded--tool-confirms.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | violated I2 † (0.3.7/0.3.8: violated I2) | yes |
-| `declared/positive/acme-revokes-d1--amep039-pep.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | preserved † (0.3.7/0.3.8: violated I6) | no |
-| `declared/positive/acme-revokes-d1--amep039-pep--recorded.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | preserved † (0.3.7/0.3.8: violated I6) | no |
+| `declared/positive/acme-revokes-d1--amep039-pep.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | preserved † (0.3.7/0.3.8: violated I6) | setting |
+| `declared/positive/acme-revokes-d1--amep039-pep--recorded.json` | Revocation: Acme revokes d-1 (no standing) | d-1's revocation is signed by Acme's issuing key, which is m-1's `issuer` but signed nothing on the chain: under AMEP 0.3.9 §5.12.5 it has no standing over d-1. Does the revocation count? | preserved † (0.3.7/0.3.8: violated I6) | setting |
 | `saas/must-reject/revoked-in-flight--no-pep.json` | Revocation: Revoked in flight, one clock | d-1 is revoked after B's booking call is forwarded and before T executes it (within T's deadline L = 1 s), every party honest, one clock. How does AMEP read the booking? | violated I6 | no |
 | `saas/must-reject/revoked-in-flight--model-pep.json` | Revocation: Revoked in flight, one clock | d-1 is revoked after B's booking call is forwarded and before T executes it (within T's deadline L = 1 s), every party honest, one clock. How does AMEP read the booking? | violated I6 | no |
 | `saas/must-reject/revoked-in-flight--model-pep--recorded.json` | Revocation: Revoked in flight, one clock | d-1 is revoked after B's booking call is forwarded and before T executes it (within T's deadline L = 1 s), every party honest, one clock. How does AMEP read the booking? | violated I6 | no |

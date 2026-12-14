@@ -3,9 +3,9 @@
  "question": "The in-flight revocation, with H's key on Acme and the calendar on another operator, and no skews declared. Can AMEP order the revocation and the booking?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false, latency := some 1 } revokedInFlight operatorsOnly` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { pep := false, latency := some 1 } revokedInFlight operatorsOnly` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Revocation: Same, separate operators, no skews",
-  "deployment": "As `saas`, but H's key names Acme as its operator, so H's revocation and the calendar's receipt are on two operators' clocks; no skews declared (AMEP's 5 s default between operators). Lean: `operatorsOnly`.",
+  "deployment": "As `saas`, but H's key names Acme as its operator, so H's revocation and the calendar's receipt are on two operators' clocks; no skews declared (AMEP 0.3.9 §5.12.2: a key of another operator that declares no skew counts as 5 s). Lean: `operatorsOnly`.",
   "run": "No PEP: B is subverted, and every call is sent and executed.",
   "decides": [
    "No PEP: every call was sent. The model's PEP would decide:",

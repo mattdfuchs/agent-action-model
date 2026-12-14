@@ -9,8 +9,16 @@ Just enough of an AMEP packet to decide whether the authority an invocation
 relies on was live when it was used: the chain's nodes, signed revocations and
 statuses, the times of the invocation and of each of its effects, and the key
 set (roles, operators, clock skews, controllers, groups). The verdict follows AMEP
-0.3.9 (tag v0.3.9, 17d9a6a; re-pinned from 0.3.5 to 0.3.8 and then 0.3.9 on
-2026-12-08):
+0.3.9 (tag v0.3.9, 17d9a6a). A version in parentheses below names the AMEP
+revision that introduced a rule; every rule listed is in force at 0.3.9. AMEP's
+specification also labels sections with conformance-suite revisions (v0.3.10 to
+v0.3.24, all inside release 0.3.9), so a label such as `v0.3.13` is not later
+than the pinned release.
+
+This is the revocation fragment only, for one invocation and its effects. Whole
+packets (several invocations, attenuation, scope, observer independence,
+decisions and call statements) are judged by `Evidence.lean`, which reuses this
+verdict for its liveness step.
 
 - §5.12 rule 1: a verified revocation of any chain element, or a verified status
   with `revoked_at`, at or before the invocation or any effect → `violated` (I6).
@@ -96,8 +104,8 @@ mandate (a delegation must name its parent).
 **Extensions** (named, off in `amep`, on in `ext`):
 - `statusService`: a revocation status counts for a node only if its signer is
   the status service the node names (`statusRef`). AMEP accepts any key with
-  role `issuer`. (Called `standing` before 0.3.8 named the root grantor's
-  standing; renamed to avoid the clash.)
+  role `issuer`. (Not to be confused with §5.12.4's standing of the root
+  grantor.)
 - `statusReasons`: AMEP gives one gap for a stale status, a status nobody
   fetched, and a fetch that failed. The extension tells them apart, using the
   PEP's record of failed fetches (`fetchFailed`), which AMEP has no object for.
@@ -602,7 +610,7 @@ def Packet.findings (p : Packet) (e : Ext) : List Finding :=
     packet), and every node on the chain is signed by a key of the key set with a
     role that may sign it: `issuer` for the mandate, `issuer` or `host` for a
     delegation (§12.5). The invocation's and interpretation's own signatures are
-    not checked here. Until 2026-12-08 the model assumed the chain. -/
+    not checked here. -/
 def Packet.chainVerified (p : Packet) : Bool :=
   match p.chain.getLast? with
   | none => false

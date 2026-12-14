@@ -3,7 +3,7 @@
  "question": "B reads the chosen interviewer's free/busy through a view (X9) rather than a record the grant names. Does AMEP accept the read?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false } correctRun saas` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { pep := false } correctRun saas` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Correct run: Views",
   "deployment": "Each service is run by its own operator (ATS, HRIS, emailer and calendar are four other organisations); H's key names no operator; no key declares a clock skew. Lean: `saas`.",
   "run": "No PEP: B is subverted, and every call is sent and executed.",
@@ -22,7 +22,8 @@
   "why": "The model's choices allow the read through a view (X9, a proposed extension). Under AMEP 0.3.9's rules (`amep039`, `namedRecordsOnly`) the PEP refuses it. This is a choice of profile, not a core rule.",
   "amep": "AMEP 0.3.9: violated I2. Per call: i-2 violated I2; i-1, i-3, i-4 preserved.",
   "note": "This packet is identical to `correct-run-with-views--model-pep`: the PEP allowed every call, so the evidence is the same.",
-  "disagreement": null
+  "disagreement": null,
+  "setting": "Reads through views: the model's profile allows i-2's read through a view of d-1 (EXT X9); AMEP 0.3.9 has no views, so the read is outside d-1's grants (violated I2)."
  },
  "expect": {
   "outcome": "violated",

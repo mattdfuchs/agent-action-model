@@ -232,7 +232,7 @@ def recHP : Record :=
 -- the processor paid another payee, or another amount, for this checkout
 #guard afterwards au { recHP with paymentReceipt := some (pr (pm jwt1 (payee := "merchant_2"))) } == .outside
 #guard afterwards au { recHP with paymentReceipt := some (pr (pm jwt1 (amount := 21900))) } == .outside
--- the proposed case 7: "within" needs the payee's role, which AP2 does not record
+-- the stricter reading of case 7: "within" needs the payee's role, which AP2 does not record
 #guard afterwards { au with needRole := true } recHP == .notEstablished ["the payee's role"]
 #guard afterwards { au with needRole := true }
   { recHP with paymentReceipt := some (pr (pm jwt1 (amount := 21900))) } == .outside

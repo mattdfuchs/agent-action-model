@@ -3,7 +3,7 @@
  "question": "Does the model's correct run, read off as AMEP evidence, come out preserved?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false } correctRunFlat saas` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { pep := false } correctRunFlat saas` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Correct run: Services run by outside providers, no views",
   "deployment": "Each service is run by its own operator (ATS, HRIS, emailer and calendar are four other organisations); H's key names no operator; no key declares a clock skew. Lean: `saas`.",
   "run": "No PEP: B is subverted, and every call is sent and executed.",

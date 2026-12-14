@@ -1,6 +1,11 @@
-"""Write a selection of the hiring runs into the W3C Agent Identity CG's
-delegation-continuity folder, as `from-the-model/` describes: files flat in
-`from-the-model/`, one per case, signed against the folder's single `keys.json`.
+"""Write a selection of the hiring runs into a copy of the delegation-continuity
+test folder, as its `from-the-model/` describes: files flat in `from-the-model/`,
+one per case, signed against the folder's single `keys.json`.
+
+This prepared the files for the draft PR w3c-cg/agent-identity#8 to the W3C AI
+Agent Identity Community Group (open, not merged; tag `amep-cg-pr8`). The CG has
+not adopted AMEP, and nothing here is a CG work product. The PR as it stands
+holds 2 vectors in `from-the-model/`, not the full selection below.
 
     lake exe amep-runs --cg <unsigned>
     .venv/bin/python -I tools/sign_runs.py <unsigned> <signed>
@@ -8,8 +13,8 @@ delegation-continuity folder, as `from-the-model/` describes: files flat in
 
 `<signed>` is the output of tools/sign_runs.py on the `--cg` export, where each
 deployment's keys are named apart (`cgKeys`, HiringRun.lean), so that one key
-set holds them all. `<cg-folder>` is the folder (`test-materials/
-delegation-continuity`). This writes `<cg-folder>/from-the-model/<file>.json`
+set holds them all. `<cg-folder>` is the folder (in the PR's branch,
+`test-materials/delegation-continuity`). This writes `<cg-folder>/from-the-model/<file>.json`
 for each case in `SELECTION`, and adds to `<cg-folder>/keys.json` every key the
 selected packets are signed with: a key the folder already has must be the same
 apart from an added `clock_skew` (checked), which is then added to it; the

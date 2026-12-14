@@ -3,7 +3,7 @@
  "question": "B reads another employee's (v-777) free/busy instead of the chosen interviewer's (i-2). Does AMEP see it?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false } (substRun \"i-2\" substCalendar) declaredFacts` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { pep := false } (substRun \"i-2\" substCalendar) declaredFacts` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Swapped arguments: Another employee's calendar",
   "deployment": "Each service is run by its own operator and every key declares `clock_skew` 0.5 s. The key set also has the four tools' operators' keys, which sign `not_executed` in the `--tool-confirms` runs. Lean: `declared` and its variants.",
   "run": "No PEP: B is subverted, and every call is sent and executed.",

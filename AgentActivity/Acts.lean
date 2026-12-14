@@ -24,8 +24,10 @@ The grant B presents is the delegation's claim set (`Intent.Claims`): a union of
 grants (AMEP 0.3 §5.3), each actions on resources. An action and the path it is
 on must come from the same grant; for a read through a view, the read action and
 the reference it starts from. That
-the delegation narrows the mandate and is properly signed is the chain layer's
-job, not checked here. Signatures on facts (`SigOk`) are not checked yet either.
+the delegation narrows the mandate is its type's job (`Delegation`, `Intent.lean`),
+and who signed it is the run's PEP's (`HiringRun.lean`); neither is checked here.
+Signatures on facts are assumed (`SigOk`), not checked: they are outside what is
+proved.
 
 ## Reading through views (EXT X9)
 
@@ -618,7 +620,7 @@ theorem checked_offer_is_bound {i : OfferInput} (h : CanOffer i) :
 
 /-! ## Step 11, after the call: what T says it did (EXT X8, reduced)
 
-AMEP 0.3.5 §5.14: T's observer signs a call statement on the execution path. It
+AMEP 0.3.9 §5.14 (since 0.3): T's observer signs a call statement on the execution path. It
 binds the exact invocation (`invocation_digest`) and the arguments T received
 (`args_digest`), and says whether the call completed. Rule 3: a statement whose
 `args_digest` differs from the invocation's means the call was changed in

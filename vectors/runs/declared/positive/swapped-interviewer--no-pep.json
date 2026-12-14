@@ -3,7 +3,7 @@
  "question": "B sets an interviewer (v-777) who is not on the requisition's panel (i-1). Does AMEP see it?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false } (substRun \"i-1\" substInterviewer) declaredFacts` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { pep := false } (substRun \"i-1\" substInterviewer) declaredFacts` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Swapped arguments: An interviewer not on the panel",
   "deployment": "Each service is run by its own operator and every key declares `clock_skew` 0.5 s. The key set also has the four tools' operators' keys, which sign `not_executed` in the `--tool-confirms` runs. Lean: `declared` and its variants.",
   "run": "No PEP: B is subverted, and every call is sent and executed.",
@@ -16,7 +16,7 @@
   ],
   "why": "i-1 is refused under both rule sets: the act's goal fails on its facts (v-777 is not on the panel).",
   "amep": "AMEP 0.3.9: preserved -. Per call: i-1, i-2, i-3, i-4 preserved.",
-  "disagreement": "Swapped arguments: AMEP can't see a swap that changes only an argument, because an invocation carries only a digest of its arguments; the model refuses the call."
+  "disagreement": "Swapped arguments: AMEP has no member that ties an argument's value to the signed facts it should equal, so a swap that changes only an argument passes; the model refuses the call."
  },
  "expect": {
   "outcome": "preserved",

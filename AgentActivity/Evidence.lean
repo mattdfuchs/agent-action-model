@@ -25,6 +25,13 @@ statement settles that nothing ran (§5.14 rule 5, I10), and whether a call's
 arguments are checked against the signed facts it carries (`x-call`, `x-facts`;
 AMEP ignores `x-` members, §5.2).
 
+The settings encode the same choices as the run's PEP profile
+(`HiringRun.Profile`): `rootIssuerMaySign` and `unresolvedSignerPasses` share
+their names, and `anyRevocation` is the profile's `honourAnyRevocation`. The
+profile decides before a call is sent; these settings judge the packet after.
+For one invocation's revocation evidence alone, `Revocation.Packet.verdictWith`
+(used by `HiringRun.verdict`) is the same verdict this module reuses for step 6.
+
 Reads through views (X9) are not a setting: these packets don't carry the view
 (it is in the model's delegation, not in the signed d-1), so after the fact there
 is nothing to read it from.
@@ -194,7 +201,7 @@ structure FNode where
   issuer    : Option String
   claims    : Except String Claims
 
-structure Inv where
+structure Invocation where
   id        : String
   authority : String
   interp    : Option String
@@ -248,7 +255,7 @@ structure Interp where
 structure Full where
   keys        : List Key
   nodes       : List FNode
-  invs        : List Inv
+  invs        : List Invocation
   effs        : List Eff
   decs        : List Decision
   stmts       : List Statement
@@ -269,7 +276,7 @@ def fnode (j : Json) : Dec FNode := do
          issuer := ← if kind == "mandate" then str? j "issuer" else pure none,
          claims := claims ((field? j "claims").getD (Json.mkObj [])) }
 
-def inv (j : Json) : Dec Inv := do
+def inv (j : Json) : Dec Invocation := do
   let d ← field j "declared"
   let effect := (← str? d "effect").bind rank
   pure { id := ← str j "id", authority := ← str j "authority_ref",
@@ -464,7 +471,7 @@ def chainOf (nodes : List FNode) : Nat → String → List String → List FNode
       | some p => chainOf nodes fuel p (id :: seen)
 
 /-- The chain of an invocation, leaf first (§10.2 step 1). -/
-def Full.chain (f : Full) (i : Inv) : List FNode := chainOf f.nodes (f.nodes.length + 1) i.authority []
+def Full.chain (f : Full) (i : Invocation) : List FNode := chainOf f.nodes (f.nodes.length + 1) i.authority []
 
 /-! ## Step 5: attenuation and who may delegate (§7.1, §7.2, §5.5) -/
 
@@ -490,7 +497,7 @@ def Full.attenuation (f : Full) (S : Choices) (ch : List FNode) : List F :=
       | _, _ => some (.stop (.unresolved "I7"))
 
 /-- §5.5 rule 2: the actor is the holder of the node the call cites. -/
-def Full.actorFinding (f : Full) (ch : List FNode) (i : Inv) : List F :=
+def Full.actorFinding (f : Full) (ch : List FNode) (i : Invocation) : List F :=
   match ch.head?.bind (·.holder), i.actor with
   | some h, some a => if f.v03 && h != a then [.stop (.violated "I2")] else []
   | _, _ => []
@@ -511,11 +518,11 @@ def Full.badStatement (f : Full) (s : Statement) : Bool :=
    | some _ => true)
 
 /-- A statement from an observer other than the actor (§5.14 rule 5). -/
-def Full.independentStatement (f : Full) (i : Inv) (s : Statement) : Bool :=
+def Full.independentStatement (f : Full) (i : Invocation) (s : Statement) : Bool :=
   (match i.actor with | some a => s.observedBy != some a | none => true) &&
   s.signer != i.signer && !f.sameOperator s.signer i.signer
 
-def Full.statementFindings (f : Full) (S : Choices) (i : Inv) (E : List Eff) : List F :=
+def Full.statementFindings (f : Full) (S : Choices) (i : Invocation) (E : List Eff) : List F :=
   let ss := f.stmts.filter (·.invocation == i.id)
   if ss.any f.badStatement then [.stop (.unresolved "I7")]
   else
@@ -529,7 +536,7 @@ def Full.statementFindings (f : Full) (S : Choices) (i : Inv) (E : List Eff) : L
     else []
 
 /-- §5.14 rule 6, at step 14a. -/
-def Full.countFindings (f : Full) (i : Inv) (E : List Eff) : List F :=
+def Full.countFindings (f : Full) (i : Invocation) (E : List Eff) : List F :=
   (f.stmts.filter (·.invocation == i.id)).filterMap fun s =>
     let n : Int := (E.filter (·.observedBy == s.observedBy)).length
     match s.effectCount with
@@ -542,7 +549,7 @@ def Full.countFindings (f : Full) (i : Inv) (E : List Eff) : List F :=
 /-! ## Steps 11–14: each receipt -/
 
 /-- A receipt from an observer independent of the actor (§10.2 step 12). -/
-def Full.independent (f : Full) (i : Inv) (e : Eff) : Bool :=
+def Full.independent (f : Full) (i : Invocation) (e : Eff) : Bool :=
   match i.actor with
   | none => false
   | some a => e.observedBy != some a && e.assurance != some "L0" &&
@@ -551,7 +558,7 @@ def Full.independent (f : Full) (i : Inv) (e : Eff) : Bool :=
 /-- I10 for receipt `e` (step 12), with corroboration (§8, I10, v0.3.4): a
     receipt from the actor's side is corroborated when independent observers
     recorded the same body, ignoring `t`, at least as many times. -/
-def Full.observerFinding (f : Full) (i : Inv) (E : List Eff) (e : Eff) : List F :=
+def Full.observerFinding (f : Full) (i : Invocation) (E : List Eff) (e : Eff) : List F :=
   if i.effect.getD 0 < writeShared then [] else
   if i.actor.isNone then [.stop (.unresolved "I10")] else
   if f.independent i e then [] else
@@ -579,7 +586,7 @@ def factPath (x : Json) : String := ((field? x "path").bind (·.getStr?.toOption
 /-- The model's act goal (EXT X5, `Acts.lean`), on the packet's members: each
     argument of `x-call` named `k` equals the fact whose path ends in `/k`, where
     there is one; and an interviewer being set is an employee on the panel. -/
-def argsOk (i : Inv) : Bool :=
+def argsOk (i : Invocation) : Bool :=
   match i.xCall with
   | some (.obj kvs) =>
     kvs.toArray.toList.all fun (k, v) =>
@@ -596,13 +603,13 @@ def argsOk (i : Inv) : Bool :=
 /-- The revocation model's packet for `i`, under the settings: with
     `anyRevocation`, every revocation of a node is named by the node, so it
     counts whatever its signer's standing. -/
-def Full.revPacket (f : Full) (S : Choices) (i : Inv) : Option Revocation.Packet :=
+def Full.revPacket (f : Full) (S : Choices) (i : Invocation) : Option Revocation.Packet :=
   (f.rev.find? (·.1 == i.id)).map fun (_, p) =>
     if !S.anyRevocation then p else
     { p with nodes := p.nodes.map fun n =>
         { n with revBy := n.revBy ++ (p.revocations.filter (·.target == n.id)).filterMap (·.kid) } }
 
-def Full.findings (f : Full) (S : Choices) (i : Inv) : List F := Id.run do
+def Full.findings (f : Full) (S : Choices) (i : Invocation) : List F := Id.run do
   let some rp := f.revPacket S i | return [.stop (.unresolved "I7")]
   if f.dupIds || rp.malformed then return [.stop (.unresolved "I7")]
   let ch := f.chain i
@@ -643,12 +650,12 @@ def Full.findings (f : Full) (S : Choices) (i : Inv) : List F := Id.run do
   let s14a := f.countFindings i E
   return early ++ s5 ++ s6 ++ s9a ++ s10 ++ perEffect ++ s14a
 
-def Full.evalInv (f : Full) (S : Choices) (i : Inv) : Out := settleF none (f.findings S i)
+def Full.evalInv (f : Full) (S : Choices) (i : Invocation) : Out := settleF none (f.findings S i)
 
 /-! ## The packet (§10.3–10.5) -/
 
 /-- §10.3: decision reconciliation. -/
-def Full.reconcile (f : Full) (i : Inv) (o : Out) : Out :=
+def Full.reconcile (f : Full) (i : Invocation) (o : Out) : Out :=
   let ds := f.decs.filter fun d =>
     d.invocation == i.id && f.verified d.signer d.sigOk ["host"] &&
     (d.mode == some "deny" || d.mode == some "hold") && d.phase == some "pre_execution"

@@ -42,9 +42,10 @@ capability's `exp`. Each step first drops the entries whose `exp ≤ t` (an
 expired capability is refused by the window anyway), then checks the nonce
 against what is left, and on allowing records the nonce with its `exp`. So the
 state is bounded: after a step at `t`, every entry has `exp > t`
-(`step_live`), and each was recorded for a capability, signed by the owner of
-the account it was used on, whose `nbf > t − maxLife` (`used_bounded`): at most the number of capabilities
-allowed in the last `maxLife`. A counter per principal would be smaller, but
+(`step_live`), and each was in the initial state or was recorded for a
+capability, signed by the owner of the account it was used on, whose
+`nbf > t − maxLife` (`used_bounded`): at most the initial live entries and the
+capabilities allowed in the last `maxLife`. A counter per principal would be smaller, but
 breaks on out-of-order use (#5 before #4 burns #4) without a sliding window as
 in IPsec anti-replay.
 

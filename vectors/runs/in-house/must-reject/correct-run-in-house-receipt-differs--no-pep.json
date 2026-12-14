@@ -3,7 +3,7 @@
  "question": "As `correct-run-in-house` (same variant), but the mail provider's receipt for the offer (i-3) also records `\"released\": []`, so its executed body differs from the emailer's by one member. Does it still corroborate the emailer's receipt?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false } correctRunFlat inHouseReceiptDiffers` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { pep := false } correctRunFlat inHouseReceiptDiffers` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Correct run: Run in-house, mail receipt's body differs",
   "deployment": "Acme runs the ATS and the emailer itself; the candidate's mail provider, another ARIA principal, also signs a receipt for the offer. No skews. Lean: `inHouse`.",
   "run": "No PEP: B is subverted, and every call is sent and executed.",

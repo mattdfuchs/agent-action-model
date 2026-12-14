@@ -16,6 +16,10 @@ target is `Continuation.target`, which meets the extended attempt contract.
 (The pin's body type is the bank's `Transfer`; for the booking it stands for
 who, what and when: the interviewer, a slot, at 1500.)
 
+Identifiers here are abbreviated: `iv-1` stands for the interview (i-354 in
+`UseCase.lean`), and the parties are named by letter (`"A"`, `"B"`, `"H"`)
+rather than by the DIDs of `UseCase.lean` and `HiringRun.lean`.
+
 The guards, in order:
 1. the honest run: c1 issued, taken up, completed; a request for the same task
    is then refused (the task is done);
@@ -165,7 +169,7 @@ def relayClose : List HEv := [req "n-1", closeT "n-1" (signer := "B"), closeT "n
 
 /-- No booking task is performed twice, in any run without forged calendar
     facts, whatever capabilities H issued for it. -/
-theorem booked_once (tr : List HEv) (hA : ∀ e ∈ tr, NoForgeryH T e)
+theorem booked_once_per_task (tr : List HEv) (hA : ∀ e ∈ tr, NoForgeryH T e)
     {pre mid post : List (TEv × TOut)} {x y : TEv × TOut} {u : Task} {c₁ c₂ : Capability}
     {exp₁ exp₂ : Time}
     (hL : tgtPart ((W).trace (W).init tr) = pre ++ x :: (mid ++ y :: post))

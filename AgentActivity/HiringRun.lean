@@ -31,30 +31,37 @@ delegations issued, each revocation, each forwarded invocation with its
 `declared` action, resource and effect class and its curated interpretation, and each execution as an effect
 signed by its performer. A refused invocation leaves no invocation in the packet:
 B's host does not send it. Signatures are placeholders (`"sig": ""`): the packet
-is signed afterwards, with the keys of the group's `keys.json`. The decoder
+is signed afterwards, with the keys of the delegation-continuity folder's
+`keys.json` (AMEP's `interop/w3c-agent-identity/delegation-continuity/`, the same
+material as the draft test folder proposed to the W3C AI Agent Identity CG in
+w3c-cg/agent-identity#8; the CG has not adopted AMEP). The decoder
 counts an object with a `proof` as signed, as the model's signature premise has
 it.
 
-**What is left out, for now.** The facts and `fact_refs` (EXT X3, X5) as AMEP
+**What the packet leaves out.** The facts and `fact_refs` (EXT X3, X5) as AMEP
 members (with `Deployment.facts` they ride along as extension members, `x-call`
 and `x-facts`, which AMEP ignores: see "Refused substitutions"), views and
 typing (X9), data flows (X6), caveats (X7), contracts (X12), proposals (X14),
-statuses, call statements and approvals. The packet is the core AMEP chain,
-invocations and effects, with paths written as AMEP resource strings. Each comes in when a case
-needs it.
+statuses and approvals. The packet is the core AMEP chain, invocations and
+effects, with paths written as AMEP resource strings; with `Deployment.gate`
+it also carries the gate's decisions and call statements ("The gate's
+records").
 
 **Deployments: operators and independent receipts.** Who operates each
 service, and whether a receipt from another principal confirms an effect, are
 facts of the deployment, not of the run: the same run leaves different
 evidence under different deployments (`Deployment`). AMEP judges them under
 I10, observer independence: a shared write or external send recorded only by a
-service of the agent's own operator is `unresolved`. The model does not reason
-about operators or I10 yet. I10 is largely orthogonal to acting correctly: it
-concerns what the output of an actual run shows, and could be added. The
+service of the agent's own operator is `unresolved`. I10 is largely orthogonal
+to acting correctly: it concerns what the output of a run shows. The run's PEP
+can require independent observers (`Profile.requireIndependentObservers`), and
+the after-the-fact verifier (`Evidence.lean`) judges I10 on the packets; the
+revocation verdict used in "The loop" ignores operators except for clocks. The
 default deployment (`saas`) has each service run by its own operator, as the
-group's folder has the calendar; `inHouse` has Acme run the ATS and the
+delegation-continuity folder has the calendar; `inHouse` has Acme run the ATS and the
 emailer, with the candidate's mail provider confirming the offer (the shape of
-the folder's `aria-receipt-from-another-principal`).
+the delegation-continuity folder's vector
+`aria-receipt-from-another-principal`).
 
 **Core and profiles.** The PEP is `core ∧ profile` (`St.pepAllows`). The core
 (`St.coreAllows`) is what no deployment may drop: the chain narrows to a
@@ -78,6 +85,14 @@ packet → verdict, all in Lean. The guards show the correct run preserved; d-1,
 the middle hop, revoked before the booking: refused by the PEP, so the evidence
 is preserved; and the same with no PEP: the booking executes and the evidence
 is `violated` (I6).
+
+Two verdicts are computed on the evidence. `verdict` here is the revocation
+fragment (`Revocation.Packet.verdictWith`, I6, I7 and time validity), one
+invocation at a time. The after-the-fact verifier for whole packets is
+`Evidence.lean` (`lake exe amep-runs-check`), with the same choices as
+`Evidence.Choices`. The PEP's own checks below (`signerFindings`,
+`scopeFindings`) are the runtime side: what the PEP refuses before a call is
+sent.
 -/
 
 namespace AgentActivity.HiringRun
@@ -156,7 +171,7 @@ def Act.interp : Act → String × String
 
 /-! ## Parties and their keys
 
-The parties' identifiers, as in the group's folder (`USE-CASE.md`), and each
+The parties' identifiers, as in the delegation-continuity folder's `USE-CASE.md`, and each
 key's controller (EXT X13: a key resolves to the party that holds it; AMEP's
 `controller`, §12.5). `issuer-1`, the folder's mandate key, names no controller:
 it resolves to nobody. -/
@@ -261,7 +276,11 @@ deriving Repr
     member, which AMEP verifiers ignore, §5.2): a proposal, not AMEP, for how a
     verifier would learn which rule set the deployment chose. AMEP §14 already
     has profiles that "MAY tighten, but MUST NOT loosen" the core; it selects
-    them by domain, not by a member of the evidence. -/
+    them by domain, not by a member of the evidence.
+
+    The after-the-fact verifier has the same choices as settings
+    (`Evidence.Choices`): `rootIssuerMaySign` and `unresolvedSignerPasses` by
+    the same names, `honourAnyRevocation` as `anyRevocation`. -/
 structure Profile where
   name                        : String := "aria-model"
   rootIssuerMaySign           : Bool := false
@@ -714,7 +733,8 @@ def inHouse : Deployment :=
   { atsOperator := acmeOrg, emailerOperator := acmeOrg, mailReceipt := true }
 
 /-- `inHouse`, with the mail provider's receipt recording `"released": []` as
-    well: a body that differs from the emailer's (the trap of the I10 note). -/
+    well: a body that differs from the emailer's (two observers recording different bodies do not corroborate each
+    other: AMEP §8, I10). -/
 def inHouseReceiptDiffers : Deployment := { inHouse with mailReceiptDiffers := true }
 
 /-- Milliseconds as a JSON number of seconds: an integer when whole, else with
@@ -727,7 +747,7 @@ def Deployment.at (dep : Deployment) (kid : String) (t : Time) : Json :=
   jMs (t * 1000 + dep.offset kid)
 
 /-- A path as an AMEP 0.3 resource string: the segments joined by `/`. AMEP
-    0.3.7 accepts only strings (§5.3); a path as an array is EXT X2. The join is
+    0.3.9 accepts only strings (§5.3, §6.2); a path as an array is EXT X2. The join is
     lossy: a segment such as `ats:requisition/req-1042` already holds a `/`. -/
 def jPath (p : Path) : Json := Json.str ("/".intercalate p)
 /-- A grant's resource: the subtree at the path, node included, as AMEP
@@ -925,7 +945,7 @@ def evidence (cfg : Config) (tr : List Ev) (dep : Deployment := saas) : Json :=
   | some f => renameKids f j
   | none => j
 
-/-- The key set. Keys the group's folder already has keep its ids, roles,
+/-- The key set. Keys the delegation-continuity folder already has keep its ids, roles,
     operators and controllers (`issuer-1`, B's host, the calendar); the others are
     new parties' keys in the same style. Public keys are added when the packet is
     signed: each is the folder's deterministic test key for its id. The ids are
@@ -1087,7 +1107,7 @@ def revokedInFlight : List Ev :=
 
 /-! ## Without views: d-1 names the panel's records
 
-AMEP 0.3.7 has no views (EXT X9): the read of the interviewer's free time,
+AMEP 0.3.9 has no views (EXT X9): the read of the interviewer's free time,
 `calendar:freebusy/cal-v-345/free`, is outside d-1's grants (I2). The same
 authority can be granted without views: whoever signs d-1 follows the
 references when signing and grants the records they reach, for each member of
@@ -1390,11 +1410,12 @@ mandate's principal (X15, strict). The call's actor is the holder of the node it
 cites, signing with its own key (X16).
 
 **The runs.** The correct run without views, with d-1 signed by:
-* `hr-lead`: H, m-1's principal (the scenario; Kenne Ives's "delegation signed by
-  the root principal"): allowed;
+* `hr-lead`: H, m-1's principal (the scenario, and a delegation signed by the
+  root principal): allowed;
 * `aria-hiring-agent-host`: A, m-1's holder: allowed;
-* `aria-scheduling-agent-host`: B, d-1's own delegate (Kenne's open question 1):
-  refused; AMEP 0.3.8 §5.5 rule 1 also says `violated` (I1);
+* `aria-scheduling-agent-host`: B, d-1's own delegate (a self-issued delegation,
+  as in the folder's `self-issued-delegation` vector): refused; AMEP 0.3.9 §5.5
+  rule 1 also says `violated` (I1);
 * `aria-acme-issuer`: Acme, m-1's `issuer`: refused by the strict rule; **AMEP
   admits it** (rule 1 allows the root mandate's `issuer`);
 * `issuer-1`: the folder's issuing key, which names no controller: refused (X13:
@@ -1404,11 +1425,11 @@ cites, signing with its own key (X16).
 And the correct run with A, not B, making the first call under d-1: refused;
 AMEP §5.5 rule 2, `violated` (I2).
 
-**Open for the meeting: should X15 admit the root mandate's issuer?** Neutral
-points, not a decision:
+**Should X15 admit the root mandate's issuer?** The model keeps the strict rule
+(`model`); AMEP 0.3.9 admits the issuer (`amep039`). The case each way:
 * *For admitting it.* The issuer already signed the root, so it could have
   issued the same authority directly; deployments where an IAM system, not the
-  person, issues every grant need it; AMEP 0.3.8 does it, so the two would agree.
+  person, issues every grant need it; AMEP does it, so the two would agree.
 * *For keeping it strict.* The issuer is the principal's agent for issuing the
   root, not a holder of the authority: standing to sign a child should follow
   the authority (the parent's holder) or its owner (the principal); admitting the
@@ -1431,8 +1452,11 @@ operator, like B's host) would not meet I10 (§5.14 rule 5): an independent
 gateway would be needed. -/
 
 /-- The X15 / X16 check on a packet, for each invocation: `strict` is the model's
-    rule (X13 and X15); otherwise AMEP 0.3.8 §5.5 (the root mandate's `issuer`
-    admitted; skipped where the parent names no holder or the key no controller). -/
+    rule (X13 and X15); otherwise AMEP 0.3.9 §5.5 (the root mandate's `issuer`
+    admitted; skipped where the parent names no holder or the key no controller).
+    A PEP-side check, read off the packet to show what the PEP's rule says of
+    it; the after-the-fact verifier, which judges §5.5 within the whole of
+    §10.2, is `Evidence.lean` (`Evidence.Full.attenuation`). -/
 def signerFindings (strict : Bool) (packet keys : Json) : List (String × String) :=
   let arr (j : Json) (k : String) : List Json := match j.getObjValD k with
     | .arr a => a.toList | _ => []
@@ -1469,9 +1493,9 @@ def actorMismatch : List Ev := chainFlat "hr-lead" ++ stepsFlat agentA
 
 def gated : Deployment := { saas with gate := true }
 
-/-- Every key declares 0.5 s of clock skew, as 0.3.8 asks of keys of different
+/-- Every key declares 0.5 s of clock skew, as AMEP asks of keys of different
     operators (§5.12.2): without it, B's effects 2,499 s before d-1's `exp` are
-    `unresolved` (I2) under AMEP 0.3.8 whenever d-1's signer and the observer
+    `unresolved` (I2) under AMEP 0.3.9 whenever d-1's signer and the observer
     are different named operators, an artefact of the default bound, not of who
     signed. -/
 def declared : Deployment := { saas with skew := fun _ => some 500 }
@@ -1656,8 +1680,7 @@ call rewritten in transit, not a call the facts don't support. So:
   the rules: AMEP has no member for an argument's value or for the facts that
   fix it.
 
-**For the meeting, neutrally.** Two ways AMEP could see an argument substitution,
-neither taken here:
+**Two ways AMEP could see an argument substitution**, neither taken here:
 * fold the value into the resource (the interviewer field written as
   `…/i-354/interviewer/hris:employee/v-345`, and d-1 granting only that): the
   grant then pins the value, but the resource names one producer's encoding,
@@ -1702,7 +1725,9 @@ def refusedExecuted (cfg : Config) (tr : List Ev) : List String :=
     node on its chain permits its declared action and resource (the pairwise
     intersection of the nodes' grants, AMEP 0.3 §5.3), with AMEP's patterns (a
     trailing `*` is a string prefix). Only grants, not denies, ceilings or
-    times: what the substitutions need. -/
+    times: what the substitutions need. A PEP-side check, like `signerFindings`;
+    the after-the-fact verifier is `Evidence.lean`, whose `Evidence.pmatch` is
+    the same pattern matching (a bare `*` matches everything in both). -/
 def scopeFindings (packet : Json) : List (String × String) :=
   let arr (j : Json) (k : String) : List Json := match j.getObjValD k with
     | .arr a => a.toList | _ => []
@@ -1788,11 +1813,11 @@ def declaredGatedConfirmedFacts : Deployment := { declaredGatedConfirmed with fa
   (verdict (evidence {} middleHopRevoked declaredGated) declaredGated).toOption
 
 
-/-! ### One key set for every deployment (the CG folder)
+/-! ### One key set for every deployment (the delegation-continuity folder)
 
 The deployments' key sets contradict each other: in-house, the ATS's key names
 Acme as its operator, elsewhere its vendor; in `operatorsOnly` and `clocked`,
-H's key names Acme; only some deployments declare skews. The CG folder has one
+H's key names Acme; only some deployments declare skews. The folder has one
 `keys.json`, so there each deployment's keys are named apart where they differ
 (`cgKeys`). A key keeps the model's id when its entry is the one the folder's
 `keys.json` holds (`cgCanonical`: every key declaring 0.5 s of skew, as the

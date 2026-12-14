@@ -1,10 +1,13 @@
-"""Assemble the signed hiring runs into a folder in the format of the W3C Agent
-Identity CG's delegation-continuity test materials.
+"""Assemble the signed hiring runs into a folder in the format of the
+delegation-continuity test folder: AMEP's interop/w3c-agent-identity/delegation-continuity/,
+also proposed to the W3C AI Agent Identity Community Group in draft PR
+w3c-cg/agent-identity#8 (open, not merged; the CG has not adopted AMEP).
 
     python3 -I tools/runs_folder.py <signed-dir> <folder-keys.json> <out-dir>
 
 `<signed-dir>` is the output of tools/sign_runs.py (one directory per group, and
-manifest.json). `<folder-keys.json>` is the CG folder's own keys.json: each
+manifest.json). `<folder-keys.json>` is that folder's own keys.json (AMEP's, at tag
+v0.3.9): each
 group's keys.json is the folder's keys with the group's added; a key the folder
 already has must be the same apart from an added `clock_skew` (checked).
 
@@ -24,7 +27,7 @@ import pathlib
 import shutil
 import sys
 
-COMMIT = "tag amep-runs-2026-12-09"
+COMMIT = "amep-runs-2026-12-14"  # the tag of agent-action-model the vectors cite
 
 # --- the groups (one deployment's key set each) ---------------------------------
 
@@ -36,7 +39,8 @@ GROUPS = {
                  "ARIA principal, also signs a receipt for the offer. No skews. Lean: `inHouse`."),
     "separate-operators": ("As `saas`, but H's key names Acme as its operator, so H's revocation and "
                            "the calendar's receipt are on two operators' clocks; no skews declared "
-                           "(AMEP's 5 s default between operators). Lean: `operatorsOnly`."),
+                           "(AMEP 0.3.9 §5.12.2: a key of another operator that declares no skew counts as 5 s). "
+                           "Lean: `operatorsOnly`."),
     "clocked": ("As `separate-operators`, and every key declares `clock_skew` 0.5 s; the clocks are off "
                 "by up to that. T's deadline is L = 1 s. Lean: `clocked`, `clockedWindow`, `worstClocks w`."),
     "declared": ("Each service is run by its own operator and every key declares `clock_skew` 0.5 s. "
@@ -297,8 +301,8 @@ def disagreement(case, variant, calls, pre):
     if case in ("d1-signed-by-acme-issuer", "d1-signed-by-issuer-1"):
         out.append("Who may sign a delegation: AMEP admits this d-1 (preserved with no PEP); the model refuses it.")
     if case in ("swapped-interviewer", "swapped-slot") and variant.startswith("no-pep"):
-        out.append("Swapped arguments: AMEP can't see a swap that changes only an argument, because an "
-                   "invocation carries only a digest of its arguments; the model refuses the call.")
+        out.append("Swapped arguments: AMEP has no member that ties an argument's value to the signed facts "
+                   "it should equal, so a swap that changes only an argument passes; the model refuses the call.")
     if rec and any(c[1] in ("I1", "I2", "I6") and c[0] == "violated" and i in REFUSED_CTX
                    for i, c in calls.items()):
         out.append("A recorded refusal still counts on authority: the refused call is charged as if executed.")
@@ -313,6 +317,23 @@ def disagreement(case, variant, calls, pre):
 
 
 REFUSED_CTX = set()  # set per packet: the calls this run's PEP refused
+
+
+# --- differences that come only from the model's profile settings ------------------
+# Held out of the recorded disagreements: the model's choices here are settings of its
+# profile (`model` vs `amep039` in HiringRun.lean), not disagreements about AMEP's rules.
+
+def setting(case, variant):
+    out = []
+    if case in ("correct-run-with-views", "h-revokes-d1-with-views", "acme-revokes-d1") and \
+            variant in ("no-pep", "model-pep"):
+        out.append("Reads through views: the model's profile allows i-2's read through a view of d-1 "
+                   "(EXT X9); AMEP 0.3.9 has no views, so the read is outside d-1's grants (violated I2).")
+    if case == "acme-revokes-d1" and variant in ("no-pep", "model-pep", "amep039-pep", "amep039-pep--recorded"):
+        out.append("Who may revoke: the model's profile honours any revocation (`honourAnyRevocation`), so it "
+                   "refuses i-4; AMEP 0.3.9 honours only a revocation whose signer has standing (§5.12.5), "
+                   "and Acme has none over d-1.")
+    return " ".join(out) or None
 
 
 # --- assembly --------------------------------------------------------------------
@@ -361,6 +382,8 @@ def main(signed, folder_keys, out):
             shutil.rmtree(out / g / sub, ignore_errors=True)
         (out / g / "positive").mkdir(parents=True, exist_ok=True)
         (out / g / "must-reject").mkdir(parents=True, exist_ok=True)
+        # git keeps no empty folder: a marker keeps positive/ in a clone, as check-suite expects it
+        (out / g / "positive" / ".gitkeep").write_text("")
         (out / g / "keys.json").write_text(json.dumps(keys, indent=1, ensure_ascii=False) + "\n")
         er = []
         for f in sorted((signed / g).glob("*.json")):
@@ -380,7 +403,7 @@ def main(signed, folder_keys, out):
             exp = overall(calls, present)
             amep = f"AMEP 0.3.9: {exp['outcome']} {exp['invariant']}. Per call: {calls_text(calls, present, absent)}."
             model = {
-                "source": f"agent-action-model @ {COMMIT}: the packet is `{m['lean']}` "
+                "source": f"agent-action-model @ tag {COMMIT}: the packet is `{m['lean']}` "
                           f"(AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
                 "table": f"{table}: {row}",
                 "deployment": GROUPS[g],
@@ -402,9 +425,14 @@ def main(signed, folder_keys, out):
                     model["note"] = (f"This packet is identical to `{twin}`: the PEP allowed every call, so "
                                      f"the evidence is the same.")
             if case in ("swapped-interviewer", "swapped-slot") and variant == "no-pep--no-facts":
-                model["note"] = ("This packet is identical to the correct run's (`d1-signed-by-h--no-pep`): the "
-                                 "packets carry no digest of the call's arguments, and here only an argument changed.")
+                model["note"] = ("This packet is identical to the correct run's (`d1-signed-by-h--no-pep`): only "
+                                 "an argument changed, and without `x-call` and `x-facts` nothing in the packet "
+                                 "records what it should have been.")
             model["disagreement"] = disagreement(case, variant, calls, pre)
+            if model["disagreement"] is None:
+                st = setting(case, variant)
+                if st:
+                    model["setting"] = st
             vec = {"name": f.stem, "question": question, "aria": aria, "model": model,
                    "expect": exp, "packet": json.loads(f.read_text())}
             sub = "positive" if exp["outcome"] == "preserved" else "must-reject"
@@ -412,7 +440,7 @@ def main(signed, folder_keys, out):
             row_ = {"file": f"{sub}/{f.name}", "name": f.stem, "outcome": exp["outcome"], "invariant": exp["invariant"]}
             er.append(row_)
             rows.append((g, sub, f.stem, case, variant, question, exp, model.get("expect_0.3.7_0.3.8"),
-                         model["disagreement"], table, row))
+                         model["disagreement"], table, row, model.get("setting")))
         # expected-results.json, as the folder's tools/expected_results.py writes it
         er.sort(key=lambda r: (["positive", "must-reject"].index(r["file"].split("/")[0]), r["file"]))
         doc = {"about": "Expected outcome of every vector in this folder, taken from each vector's own `expect` member. "
@@ -423,6 +451,7 @@ def main(signed, folder_keys, out):
     write_index(out, rows, gained)
     n = len(rows)
     print(f"{n} vectors; {sum(1 for r in rows if r[8])} recorded disagreements; "
+          f"{sum(1 for r in rows if r[11])} differing only in profile settings; "
           f"{sum(1 for r in rows if r[7])} split by AMEP version")
     for g, ks in gained.items():
         print(f"{g}: folder keys gaining clock_skew: {', '.join(ks)}")
@@ -433,23 +462,50 @@ def write_index(out, rows, gained):
     w = L.append
     w("# The hiring runs as AMEP evidence: every comparison case")
     w("")
+    w("*Independent work: not part of AMEP, not endorsed by AMEP's author or by ARIA's, and not a work "
+      "product of the W3C AI Agent Identity Community Group, which has not adopted AMEP.*")
+    w("")
     w("Each file is one run of the hiring case in the formal model (Lean, `agent-action-model` at "
-      f"`{COMMIT}`), written as a signed AMEP 0.3 evidence packet, with the model's reading of it. The "
-      "format is that of the CG's delegation-continuity folder (`from-the-model/README.md`): `name`, "
+      f"tag `{COMMIT}`), written as a signed AMEP 0.3 evidence packet, with the model's reading of it. The "
+      "format is that of the delegation-continuity test folder (AMEP's "
+      "`interop/w3c-agent-identity/delegation-continuity/`, also proposed to the W3C AI Agent Identity "
+      "Community Group in draft PR w3c-cg/agent-identity#8, not merged; the CG has not adopted AMEP): `name`, "
       "`question`, `aria`, `model`, `expect`, `packet`. `model` gives the packet's Lean source, the "
       "deployment, the PEP setting, the PEP's decision on each call with every check a refused call "
       "failed, the rule, AMEP's verdict per call, and whether the case is a recorded disagreement "
-      "between the model and AMEP.")
+      "between the model and AMEP (`model.disagreement`) or differs from AMEP only in a setting of "
+      "the model's profile (`model.setting`: reads through views, and who may revoke).")
+    w("")
+    w("The test keys are public by construction (seed = SHA-256 of `amep-test-vector-key-v1:` + kid, "
+      "as in AMEP's own vectors) and protect nothing.")
     w("")
     w("`expect` is AMEP 0.3.9's verdict. Where the verifiers split by version (Acme's revocation of d-1, "
       "marked †), `model.expect_0.3.7_0.3.8` records the earlier verdict and `model.amep` explains it.")
+    w("")
+    w("## Counts")
+    w("")
+    nd = sum(1 for r in rows if r[8])
+    ns = sum(1 for r in rows if r[11])
+    w(f"{len(rows)} runs; {nd} recorded disagreements (`model.disagreement`); {ns} runs that differ from AMEP "
+      "only in the model's profile settings (`model.setting`: reads through views, and who may revoke), "
+      "held out of the disagreements.")
+    w("")
+    w("A recorded disagreement is any point where the model and AMEP part ways on a run: what the PEP sends, "
+      "one call's verdict, an earlier AMEP version, or the packet's verdict. The model's after-the-fact "
+      "verifier (`lake exe amep-runs-check vectors/runs`, `Evidence.lean`) counts something narrower: the runs "
+      "whose packet verdict differs under the model's settings. At this tag that is 30 runs (62 calls): 28 of "
+      "the recorded disagreements and 2 setting-only runs (who may revoke). The other 13 recorded "
+      "disagreements leave the packet verdict as AMEP's: a refused call charged inside a packet already "
+      "violated, the 0.3.7/0.3.8 split, a `--no-facts` packet with nothing to show, a refusal the PEP made "
+      "at runtime, or an ordering across operators that neither verifier can settle from reported times. "
+      "Reads through views are not a setting after the fact: the packets don't carry the view.")
     w("")
     w("## Groups")
     w("")
     w("The runs need five key sets, not one: a key's `operator` and `clock_skew` differ between "
       "deployments (in-house, Acme runs the ATS; in `separate-operators` H's key names Acme; only some "
       "deployments declare skews), and a packet's verdict depends on them. So each group is a folder of "
-      "its own, with `keys.json` (the CG folder's keys with the group's added), `positive/`, "
+      "its own, with `keys.json` (the delegation-continuity folder's keys with the group's added), `positive/`, "
       "`must-reject/` and `expected-results.json`, and runs with `check-suite` as it is.")
     w("")
     w("| Group | Deployment | Folder keys that gain `clock_skew` |")
@@ -468,12 +524,20 @@ def write_index(out, rows, gained):
     w("")
     w("## Run them")
     w("")
+    w("With AMEP's own verifiers, from this folder (`vectors/runs/`). The Python verifier needs a "
+      "virtual environment with AMEP's SDK at 0.3.9; the JavaScript one runs through `npx`:")
+    w("")
     w("```")
+    w("cd vectors/runs")
+    w("python3 -m venv .venv && .venv/bin/pip install amep-protocol==0.3.9")
     w("for g in saas in-house separate-operators clocked declared; do")
+    w("  .venv/bin/amep-protocol check-suite $g")
     w("  npx --package @stafordtituss/amep@0.3.9 amep-protocol check-suite $g")
-    w("  amep-protocol check-suite $g   # pip install amep-protocol==0.3.9")
     w("done")
     w("```")
+    w("")
+    w("With the model's after-the-fact verifier (`Evidence.lean`), from the repository's root: "
+      "`lake exe amep-runs-check vectors/runs` (118/118 runs, 375/375 calls under AMEP 0.3.9's settings).")
     w("")
     w("At 0.3.7 and 0.3.8, `check-suite` reports the two † vectors whose overall verdict differs "
       "(`declared/positive/acme-revokes-d1--amep039-pep*.json`: violated I6 there).")
@@ -483,21 +547,25 @@ def write_index(out, rows, gained):
     w("```")
     w("lake exe amep-runs <unsigned>")
     w(".venv/bin/python -I tools/sign_runs.py <unsigned> <signed>")
-    w(".venv/bin/python -I tools/runs_folder.py <signed> <cg-folder>/keys.json vectors/runs")
+    w(".venv/bin/python -I tools/runs_folder.py <signed> \\")
+    w("    <amep-v0.3.9>/interop/w3c-agent-identity/delegation-continuity/keys.json vectors/runs")
     w("```")
     w("")
     w("## Index")
     w("")
     w("| File | Case | Question | Expect (0.3.9) | Disagreement |")
     w("|---|---|---|---|---|")
+    # Disagreement: yes = `model.disagreement` (the 41); setting = `model.setting` (the model differs
+    # from AMEP only in a profile setting: views, who may revoke); no = the model and AMEP decide alike.
     order = list(CASES)
     vorder = list(VARIANTS)
-    for (g, sub, stem, case, variant, q, exp, pre, dis, table, row) in sorted(
+    for (g, sub, stem, case, variant, q, exp, pre, dis, table, row, st) in sorted(
             rows, key=lambda r: (order.index(r[3]), vorder.index(r[4]))):
         e = f"{exp['outcome']} {exp['invariant']}".replace(" -", "")
         if pre:
             e += f" † (0.3.7/0.3.8: {pre['outcome']} {pre['invariant']})"
-        w(f"| `{g}/{sub}/{stem}.json` | {table}: {row} | {q} | {e} | {'yes' if dis else 'no'} |")
+        w(f"| `{g}/{sub}/{stem}.json` | {table}: {row} | {q} | {e} | "
+          f"{'yes' if dis else ('setting' if st else 'no')} |")
     w("")
     (out / "README.md").write_text("\n".join(L))
 

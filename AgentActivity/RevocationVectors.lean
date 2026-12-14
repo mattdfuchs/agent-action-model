@@ -109,7 +109,7 @@ effect receipt"); the model reaches I7 through the missing status alone.
 namespace AgentActivity.Revocation.Vectors
 open AgentActivity.Revocation
 
-/-! ## The key set (`vectors/keys.json`), the keys these vectors use -/
+/-! ## The key set (AMEP's `vectors/keys.json`), the keys these vectors use -/
 
 def issuer1 : Key := ⟨"issuer-1", ["issuer", "approver"], none, none, none, none, none, [], none⟩
 def host1 : Key := ⟨"host-1", ["host"], none, none, none, none, none, [], none⟩

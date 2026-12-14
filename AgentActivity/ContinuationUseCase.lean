@@ -13,6 +13,10 @@ as they are, and `failedAfterEffects` to `unknown`, which neither establishes
 a success nor releases a fresh attempt (some effect happened; what remains is
 for reconciliation).
 
+Identifiers here are abbreviated: `iv-1` stands for the interview (i-354 in
+`UseCase.lean`), and the parties are named by letter (`"A"`, `"B"`, `"H"`)
+rather than by the DIDs of `UseCase.lean` and `HiringRun.lean`.
+
 The downstream actions:
 * `sendResume`: send the interviewer the link to the résumé, once the booking
   is established; it reads the success and does not consume it;
@@ -202,7 +206,7 @@ theorem cont_after_booking (tr : List Ev) (hA : ∀ e ∈ tr, NoForgery T e)
   cont_after_execution T target target_meets tr hA htr hok
 
 /-- No booking is executed twice under one capability, in any run. -/
-theorem booked_once (tr : List Ev) {pre mid post : List (TEv × TOut)} {x y : TEv × TOut}
+theorem booked_once_per_capability (tr : List Ev) {pre mid post : List (TEv × TOut)} {x y : TEv × TOut}
     {n : Nonce} {exp : Time} {eff eff' : Bool}
     (hL : (W.trace W.init tr).filterMap toT = pre ++ x :: (mid ++ y :: post))
     (hx : IsTakeUp x n exp eff) (hy : IsTakeUp y n exp eff') : False :=

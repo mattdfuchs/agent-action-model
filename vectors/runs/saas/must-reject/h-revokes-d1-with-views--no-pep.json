@@ -3,7 +3,7 @@
  "question": "H revokes d-1, the middle hop, before B's booking (i-4); B also reads through a view (i-2). Is a call under the revoked delegation caught, and how does a recorded refusal read?",
  "aria": null,
  "model": {
-  "source": "agent-action-model @ tag amep-runs-2026-12-09: the packet is `evidence { pep := false } middleHopRevoked saas` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
+  "source": "agent-action-model @ tag amep-runs-2026-12-14: the packet is `evidence { pep := false } middleHopRevoked saas` (AgentActivity/HiringRun.lean; emitted by `lake exe amep-runs`, AmepRuns.lean)",
   "table": "Revocation: H revokes d-1, views",
   "deployment": "Each service is run by its own operator (ATS, HRIS, emailer and calendar are four other organisations); H's key names no operator; no key declares a clock skew. Lean: `saas`.",
   "run": "No PEP: B is subverted, and every call is sent and executed.",
@@ -21,7 +21,8 @@
   ],
   "why": "Both rule sets refuse i-4: d-1 is revoked by H, who has standing over it (core rule). The model's choices allow the view read i-2 (X9); AMEP 0.3.9's rules refuse it (`namedRecordsOnly`).",
   "amep": "AMEP 0.3.9: violated I2. Per call: i-2 violated I2; i-4 violated I6; i-1, i-3 preserved.",
-  "disagreement": null
+  "disagreement": null,
+  "setting": "Reads through views: the model's profile allows i-2's read through a view of d-1 (EXT X9); AMEP 0.3.9 has no views, so the read is outside d-1's grants (violated I2)."
  },
  "expect": {
   "outcome": "violated",

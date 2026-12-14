@@ -14,7 +14,7 @@ the 40 vectors also translated by hand it checks that the two translations give
 the same packet.
 
 **What is read.** Only what the revocation model reads:
-* the key set (`vectors/keys.json`): `kid`, `roles`, `operator`, `clock_skew`,
+* the key set (AMEP's `vectors/keys.json`, or the suite's own): `kid`, `roles`, `operator`, `clock_skew`,
   and (0.3.9) `controller`, a group's `members` and `threshold`, `lifecycle.by`,
   and a required `standing` (`by`, `since`);
 * each mandate's and delegation's `id`, `parent`, signer (`proof.kid`), the
@@ -208,7 +208,7 @@ def key (j : Json) : Dec Key := do
   pure { kid := ← str j "kid", roles, operator := ← str? j "operator", skew,
          controller := ← str? j "controller", group, lifecycleBy, standingReq }
 
-/-- The key set: `vectors/keys.json`, an object from kid to key. -/
+/-- The key set: AMEP's `vectors/keys.json` (or a suite's own), an object from kid to key. -/
 def keySet (j : Json) : Dec (List Key) := do
   let .obj kvs := j | throw "keys.json is not an object"
   kvs.toArray.toList.mapM (fun (_, v) => key v)
