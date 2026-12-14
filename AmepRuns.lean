@@ -45,7 +45,7 @@ With `--cg`, the same packets with each deployment's keys named for the single
 the groups' key sets then never give one id two entries. Only `proof.kid` and the
 key ids change. `tools/cg_folder.py` writes a `from-the-model/` selection from
 them, as prepared for the draft PR w3c-cg/agent-identity#8 (open, not merged; the
-W3C AI Agent Identity CG has not adopted AMEP).
+W3C Agent Identity Registry Protocol CG has not adopted AMEP).
 -/
 
 open AgentActivity AgentActivity.HiringRun Lean

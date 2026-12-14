@@ -1,7 +1,5 @@
 import AgentActivity.Ontology
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # Signed facts: the input view
 

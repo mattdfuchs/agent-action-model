@@ -2,9 +2,10 @@
 test folder, as its `from-the-model/` describes: files flat in `from-the-model/`,
 one per case, signed against the folder's single `keys.json`.
 
-This prepared the files for the draft PR w3c-cg/agent-identity#8 to the W3C AI
-Agent Identity Community Group (open, not merged; tag `amep-cg-pr8`). The CG has
-not adopted AMEP, and nothing here is a CG work product. The PR as it stands
+This prepared the files for the draft PR w3c-cg/agent-identity#8 to the W3C
+Agent Identity Registry Protocol Community Group (open, not merged; tag
+`amep-cg-pr8`). The CG has not adopted AMEP, and nothing here is a CG work
+product. The PR as it stands
 holds 2 vectors in `from-the-model/`, not the full selection below.
 
     lake exe amep-runs --cg <unsigned>

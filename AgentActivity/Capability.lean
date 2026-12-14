@@ -1,8 +1,6 @@
 import AgentActivity.Acts
 import AgentActivity.Revocation
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # Approval as a one-time capability from the principal
 

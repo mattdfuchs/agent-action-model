@@ -1,7 +1,5 @@
 import AgentActivity.Ontology
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # Revocation: liveness of the chain (AMEP 0.3.9 §5.12, I6)
 

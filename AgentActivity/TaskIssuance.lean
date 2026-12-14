@@ -1,8 +1,6 @@
 import AgentActivity.Continuation
 import AgentActivity.Issuance
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # The gate is H: holds per task, at issuance
 
@@ -841,7 +839,7 @@ theorem length_filter_split {α : Type} (p : α → Bool) :
   | [] => rfl
   | a :: l => by
     have := length_filter_split p l
-    cases h : p a <;> simp [List.filter_cons, h] <;> omega
+    cases h : p a <;> simp [h] <;> omega
 
 theorem length_le_one {l : List Nat} {m : Nat} (hnd : l.Nodup) (h : ∀ x ∈ l, x = m) :
     l.length ≤ 1 := by

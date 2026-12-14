@@ -1,6 +1,6 @@
 """Assemble the signed hiring runs into a folder in the format of the
 delegation-continuity test folder: AMEP's interop/w3c-agent-identity/delegation-continuity/,
-also proposed to the W3C AI Agent Identity Community Group in draft PR
+also proposed to the W3C Agent Identity Registry Protocol Community Group in draft PR
 w3c-cg/agent-identity#8 (open, not merged; the CG has not adopted AMEP).
 
     python3 -I tools/runs_folder.py <signed-dir> <folder-keys.json> <out-dir>
@@ -463,13 +463,13 @@ def write_index(out, rows, gained):
     w("# The hiring runs as AMEP evidence: every comparison case")
     w("")
     w("*Independent work: not part of AMEP, not endorsed by AMEP's author or by ARIA's, and not a work "
-      "product of the W3C AI Agent Identity Community Group, which has not adopted AMEP.*")
+      "product of the W3C Agent Identity Registry Protocol Community Group, which has not adopted AMEP.*")
     w("")
     w("Each file is one run of the hiring case in the formal model (Lean, `agent-action-model` at "
       f"tag `{COMMIT}`), written as a signed AMEP 0.3 evidence packet, with the model's reading of it. The "
       "format is that of the delegation-continuity test folder (AMEP's "
-      "`interop/w3c-agent-identity/delegation-continuity/`, also proposed to the W3C AI Agent Identity "
-      "Community Group in draft PR w3c-cg/agent-identity#8, not merged; the CG has not adopted AMEP): `name`, "
+      "`interop/w3c-agent-identity/delegation-continuity/`, also proposed to the W3C Agent Identity Registry "
+      "Protocol Community Group in draft PR w3c-cg/agent-identity#8, not merged; the CG has not adopted AMEP): `name`, "
       "`question`, `aria`, `model`, `expect`, `packet`. `model` gives the packet's Lean source, the "
       "deployment, the PEP setting, the PEP's decision on each call with every check a refused call "
       "failed, the rule, AMEP's verdict per call, and whether the case is a recorded disagreement "
@@ -479,8 +479,10 @@ def write_index(out, rows, gained):
     w("The test keys are public by construction (seed = SHA-256 of `amep-test-vector-key-v1:` + kid, "
       "as in AMEP's own vectors) and protect nothing.")
     w("")
-    w("`expect` is AMEP 0.3.9's verdict. Where the verifiers split by version (Acme's revocation of d-1, "
-      "marked †), `model.expect_0.3.7_0.3.8` records the earlier verdict and `model.amep` explains it.")
+    w("`expect` is AMEP 0.3.9's verdict. Where the verifiers split by version (Acme's revocation of d-1), "
+      "`model.expect_0.3.7_0.3.8` records the earlier verdict and `model.amep` explains it. The index marks "
+      "† the runs whose packet verdict differs at 0.3.7 and 0.3.8, and notes those where only a call's "
+      "verdict does.")
     w("")
     w("## Counts")
     w("")
@@ -562,8 +564,10 @@ def write_index(out, rows, gained):
     for (g, sub, stem, case, variant, q, exp, pre, dis, table, row, st) in sorted(
             rows, key=lambda r: (order.index(r[3]), vorder.index(r[4]))):
         e = f"{exp['outcome']} {exp['invariant']}".replace(" -", "")
-        if pre:
+        if pre and (pre['outcome'], pre['invariant']) != (exp['outcome'], exp['invariant']):
             e += f" † (0.3.7/0.3.8: {pre['outcome']} {pre['invariant']})"
+        elif pre:
+            e += " (0.3.7/0.3.8: the same, but a call's verdict differs)"
         w(f"| `{g}/{sub}/{stem}.json` | {table}: {row} | {q} | {e} | "
           f"{'yes' if dis else ('setting' if st else 'no')} |")
     w("")

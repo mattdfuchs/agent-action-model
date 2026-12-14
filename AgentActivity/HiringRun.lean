@@ -94,8 +94,9 @@ signed by its performer. A refused invocation leaves no invocation in the packet
 B's host does not send it. Signatures are placeholders (`"sig": ""`): the packet
 is signed afterwards, with the keys of the delegation-continuity folder's
 `keys.json` (AMEP's `interop/w3c-agent-identity/delegation-continuity/`, the same
-material as the draft test folder proposed to the W3C AI Agent Identity CG in
-w3c-cg/agent-identity#8; the CG has not adopted AMEP). The decoder
+material as the draft test folder proposed to the W3C Agent Identity Registry
+Protocol Community Group in w3c-cg/agent-identity#8; the CG has not adopted
+AMEP). The decoder
 counts an object with a `proof` as signed, as the model's signature premise has
 it.
 

@@ -184,12 +184,16 @@ theorem booked_once_per_task (tr : List HEv) (hA : ∀ e ∈ tr, NoForgeryH T e)
   task_effect_once T cfg1 target target_meets tr hA hL hc₁ hc₂ hx hy
 
 /-- With two occurrences allowed, the slot is booked at most twice. -/
-example (tr : List HEv) (hA : ∀ e ∈ tr, NoForgeryH T e) (κ : Content) :=
+example (tr : List HEv) (hA : ∀ e ∈ tr, NoForgeryH T e) (κ : Content) :
+    ((tgtPart ((W cfg2).trace (W cfg2).init tr)).filter
+      (effectOf ((W cfg2).run (W cfg2).init tr).h.issued κ)).length ≤ 2 :=
   content_effects_bounded T cfg2 target target_meets tr hA κ
 
 /-- B and A cannot fence H's nonces: without a close signed as H, the calendar
     receives no close. -/
-example (tr : List HEv) (hA : ∀ e ∈ tr, ∀ n d, e ≠ .toT (.close n "H") d) :=
+example (tr : List HEv) (hA : ∀ e ∈ tr, ∀ n d, e ≠ .toT (.close n "H") d) :
+    let L := tgtPart ((W).trace (W).init tr)
+    (∀ x ∈ L, ∀ n, x.1 ≠ .close n) ∧ ∀ n, ¬ Fenced L n :=
   relay_cannot_fence T cfg1 target tr hA
 
 end AgentActivity.TaskIssuance.UseCase

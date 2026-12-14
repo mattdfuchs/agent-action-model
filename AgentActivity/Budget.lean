@@ -1,7 +1,5 @@
 import AgentActivity.Facts
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # Budgets: splitting a share, and a shared total
 

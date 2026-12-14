@@ -1,7 +1,5 @@
 import AgentActivity.Capability
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # The protocol: the capability and the bank's check
 

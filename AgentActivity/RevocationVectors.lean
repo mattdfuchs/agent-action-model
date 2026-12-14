@@ -11,31 +11,21 @@ statuses, the invocation's and effects' times and keys, and the key set). Each
 `#guard` checks the vector's expected outcome and invariant, and
 `within_window` where the vector states it. Times are milliseconds.
 
-**How these 40 were chosen, and what checks them now.** AMEP has 350 vectors in
-`positive/` and `must-reject/` at 9c4f4a3. These 40 come from a filename search
-(singletary, revoked, revocation, skew, propagation, status, root-with-live,
-operator, window) that picked 56; the 16 below turn on what the model leaves
-out. A later check found the search complete for I6 (all 14) and for the I7
-vectors on revocation status and windows, and found it missed five plain
-validity-window I2 vectors, now in scope. The hand translations remain as a
-second, independent reading: `amep-vectors` (`AmepJson.lean`) decodes the JSON
-files mechanically, runs the verdict on every vector `vectors/scope.tsv` puts in
-the revocation fragment, and checks that each decoded packet equals the hand one
-here.
-
-**0.3.8.** One of these moved: `different-named-operators--no-skew-declared--
-just-outside-the-default-bound` went from `positive/` to `must-reject/` (unresolved
-I6): 11 s from the revocation is outside the default 10 s bound but within what
-the keys could still declare. The guard follows it. The 0.3.8 vectors that are
-new to the fragment (standing, the reach, status dating) are run by the loader
-only; they are not translated by hand.
-
-**0.3.9.** None of these changed. The 0.3.9 vectors new to the fragment
-(standing to revoke, groups and thresholds, standing required by the key set,
-lookup records) are run by the loader only. The hand translations are
-unversioned packets, so the 0.3 rules (standing, groups, lookups) do not apply
-to them; `m1` carries the vectors' `principal` so that the decoded and the hand
-packets compare equal.
+**Which 40, and what checks them.** They cover all 14 I6 vectors, the I7
+vectors on revocation status and windows, and the I2 vectors on the same
+clocks; the 16 left out turn on what the model leaves out (listed below). The
+hand translations are a second, independent reading of the JSON files that
+`amep-vectors` (`AmepJson.lean`) decodes mechanically; the loader checks that
+each decoded packet equals the hand one here. Vectors that later releases added
+to the fragment (0.3.8: standing, the default bound's reach, status dating;
+0.3.9: standing to revoke, groups, standing required by the key set, lookup
+records) are run by the loader only. One of these 40 moved in 0.3.8:
+`different-named-operators--no-skew-declared--just-outside-the-default-bound` is
+now in `must-reject/` (unresolved I6: 11 s from the revocation is outside the
+default 10 s bound but within what the keys could still declare). The hand
+translations are unversioned packets, so the 0.3 rules (standing, groups,
+lookups) do not apply to them; `m1` carries the vectors' `principal` so that the
+decoded and the hand packets compare equal.
 
 All the vectors share one shape: m-1 (exp 100) ← d-1 (exp 90), both signed by
 `issuer-1`; invocation i-1 at t = 10 under d-1, signed by `host-1`.

@@ -12,8 +12,9 @@ is `<amep-checkout>/vectors/keys.json` unless a third argument names another,
 relative to the checkout: the delegation-continuity folder has its own,
 
     lake exe amep-vectors <amep-checkout> vectors/scope-dc.tsv \
-      interop/w3c-agent-identity/delegation-continuity/keys.json For each
-vector the scope file puts in the `revocation` fragment, the vector's JSON is
+      interop/w3c-agent-identity/delegation-continuity/keys.json
+
+For each vector the scope file puts in the `revocation` fragment, the vector's JSON is
 decoded (`AmepJson`), the model's verdict is computed, and it is compared with
 the vector's `expect`. For the vectors also translated by hand in
 `RevocationVectors.lean`, the decoded packet is compared with the hand one.

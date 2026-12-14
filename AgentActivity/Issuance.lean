@@ -1,7 +1,5 @@
 import AgentActivity.Verifier
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # Issuance at the principal: H's policy
 

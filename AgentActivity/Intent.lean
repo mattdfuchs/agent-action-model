@@ -1,7 +1,5 @@
 import AgentActivity.Signed
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # The intent: what H authorized, and what a correct result is
 
@@ -81,13 +79,6 @@ deriving Repr, BEq
       comes back into the agent's context (EXT X11). The task grants none. -/
 inductive Role | candidate | interviewer | caller
 deriving Repr, DecidableEq
-
-/-- A role's type, in the spec view. The interviewer is on the requisition's
-    panel: the type is the path `req/panel/<e>`. -/
-def Role.Ty (r : RequisitionNode) : Role → Type
-  | .candidate   => Person
-  | .interviewer => { e : Employee // e ∈ r.panel }
-  | .caller      => Unit
 
 /-- An AMEP data flow `<class>(<subject>)-><recipient>` (EXT X6). Subject and
     recipient are roles, resolved through the record. -/
@@ -481,18 +472,5 @@ theorem run_flows_granted {r : RequisitionNode} {a : AppOf r} {req iv}
   intro f hf
   simp [Offer.send, ToCandidate.send, ToInterviewer.send, taskFlows] at hf ⊢
   omega
-
-/-! ## What T receives -/
-
-/-- T's call after the PEP erases the attestations (step 10). -/
-structure Booking where
-  interview   : Interview
-  candidate   : Person
-  interviewer : Employee
-  slot        : Interval
-deriving Repr, BEq
-
-def InterviewSpec.toBooking {w t r a} (s : InterviewSpec w t r a) : Booking :=
-  ⟨s.node.val.id, a.val.candidate, s.interviewer.val, s.slot.val⟩
 
 end AgentActivity

@@ -1,8 +1,6 @@
 import AgentActivity.VerifierMachine
 import AgentActivity.Facts
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # Replicated verifiers: single use through one shared store
 

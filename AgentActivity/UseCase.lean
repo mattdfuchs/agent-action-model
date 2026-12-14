@@ -1,7 +1,5 @@
 import AgentActivity.Acts
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # The use case, concretely
 
@@ -430,16 +428,31 @@ def d1Typed : Delegation (mandate task) := ⟨d1, by decide⟩
 def emailerUnderD1 : Usable d1 := ⟨emailer, by decide⟩
 def calendarUnderD1 : Usable d1 := ⟨calendarBook, by decide⟩
 
+-- Each `#check_failure` in this file is wrapped in `#guard_msgs (substring := true)`,
+-- which pins why it fails (a refutation by `decide`, a missing field, a type
+-- mismatch) rather than the whole pretty-printed term, which changes between
+-- Lean versions.
+
 -- a delegation that raises the ceiling above the mandate's: does not compile
+/-- Tactic `decide` proved that the proposition -/
+#guard_msgs (substring := true) in
 #check_failure (⟨{ d1 with ceiling := .financial }, by decide⟩ : Delegation (mandate task))
 -- a delegation that adds a flow the mandate lacks: does not compile
+/-- Tactic `decide` proved that the proposition -/
+#guard_msgs (substring := true) in
 #check_failure (⟨{ d1 with data := ⟨"pii", .candidate, .interviewer⟩ :: d1.data }, by decide⟩ :
   Delegation (mandate task))
 -- an emailer that can delete: above d-1's ceiling, does not compile
+/-- Tactic `decide` proved that the proposition -/
+#guard_msgs (substring := true) in
 #check_failure (⟨{ emailer with effect := .destructive }, by decide⟩ : Usable d1)
 -- an emailer that returns the email to B: a flow d-1 lacks, does not compile
+/-- Tactic `decide` proved that the proposition -/
+#guard_msgs (substring := true) in
 #check_failure (⟨{ emailer with returns := [⟨"pii", .candidate, .caller⟩] }, by decide⟩ : Usable d1)
 -- the emailer under a delegation capped at write_shared: does not compile
+/-- Tactic `decide` proved that the proposition -/
+#guard_msgs (substring := true) in
 #check_failure (⟨emailer, by decide⟩ : Usable { d1 with ceiling := .write_shared })
 -- ... while booking under that delegation is fine
 example : Usable { d1 with ceiling := .write_shared } := ⟨calendarBook, by decide⟩
@@ -449,6 +462,10 @@ def nameEmail : View := ⟨"Person|name,email", "Person", [("name", none), ("ema
 def d1Email : Claims :=
   { d1 with views := nameEmail :: d1.views,
             typing := [interviewerTyping, ⟨"Application", "candidate", "Person|name,email"⟩] }
+/-- Tactic `decide` proved that the proposition
+  d1Email.Narrows (mandate task) ∧ d1Email.WellTyped
+is false -/
+#guard_msgs (substring := true) in
 #check_failure (⟨d1Email, by decide⟩ : Delegation (mandate task))
 -- (it is well typed; what fails is narrowing)
 #guard decide d1Email.WellTyped
@@ -456,6 +473,8 @@ def d1Email : Claims :=
 -- the same widening by reusing the name `Person|name` for the wider view: two views
 -- under one name, ill-typed
 #guard !decide ({ d1 with views := { nameEmail with name := "Person|name" } :: d1.views }).WellTyped
+/-- Tactic `decide` proved that the proposition -/
+#guard_msgs (substring := true) in
 #check_failure (⟨{ d1 with views := { nameEmail with name := "Person|name" } :: d1.views }, by decide⟩ :
   Delegation (mandate task))
 -- every configuration in this file has distinct view names
@@ -492,6 +511,8 @@ example : Delegation mandatePhone := ⟨d1, by decide⟩
                          typing := [interviewerTyping, ⟨"Application", "candidate", "Person|phone"⟩] }.Narrows
                  mandatePhone)
 -- but the name-and-phone view does not narrow the name-only mandate
+/-- Tactic `decide` proved that the proposition -/
+#guard_msgs (substring := true) in
 #check_failure (⟨{ d1 with views := namePhone :: d1.views,
                            typing := [interviewerTyping, ⟨"Application", "candidate", "Person|name,phone"⟩] },
                  by decide⟩ : Delegation (mandate task))
@@ -557,6 +578,13 @@ something else. -/
 #guard !decide (CanBook
   { step10 with tool := { calendarBook with returns := [⟨"pii", .candidate, .caller⟩] } })
 -- a recipient that is not a role cannot even be written
+/-- Application type mismatch: The argument
+  "q@example.com"
+has type
+  String
+but is expected to have type
+  Role -/
+#guard_msgs (substring := true) in
 #check_failure (⟨"pii", .candidate, "q@example.com"⟩ : Flow)
 
 /-! ### After the call: the effect receipt must be the contract, instantiated
@@ -583,10 +611,15 @@ def app778Of : AppOf req1042 := ⟨app778, List.mem_cons_self ..⟩
 def toV345 : ToInterviewer r1042 app778 iv354 := ⟨s, .mk' r1042 app778 iv354⟩
 
 -- the candidate's contact details in the interviewer's invitation: no such field
+/-- `candidateEmail` is not a field of structure `ToInterviewer` -/
+#guard_msgs (substring := true) in
 #check_failure ({ slot := s, link := .mk' r1042 app778 iv354, candidateEmail := "q@example.com" } :
   ToInterviewer r1042 app778 iv354)
 
 -- another application's link, as this interview's résumé link: `own` cannot be proved
+/-- but is expected to have type
+  interviewPath r1042 a900 i354 = interviewPath r1042 app778.id iv354.id -/
+#guard_msgs (substring := true) in
 #check_failure (⟨interviewPath r1042 a900 i354, rfl⟩ : ResumeLink r1042 app778 iv354)
 
 -- The recipients are the record's.
@@ -597,6 +630,9 @@ def toV345 : ToInterviewer r1042 app778 iv354 := ⟨s, .mk' r1042 app778 iv354�
 -- Before step 5 the interview's interviewer field is `none`, so no interviewer
 -- invitation can be sent: `bound : iv.interviewer = some e` has no proof.
 def ivUnbound : InterviewNode := ⟨i354, none, none⟩
+/-- but is expected to have type
+  ivUnbound.interviewer = some v345 -/
+#guard_msgs (substring := true) in
 #check_failure (fun (m : ToInterviewer r1042 app778 ivUnbound) => m.send v345 rfl)
 
 /-! ## Roles: a message's flows must go to its recipient
@@ -607,9 +643,17 @@ def ivUnbound : InterviewNode := ⟨i354, none, none⟩
 #check (fun (b : Bound tgt 1500 .interviewer) =>
   sendTo .interviewer b [resumeRefToInterviewer] (by decide))
 -- the candidate's personal data to the interviewer: does not type-check
+/-- Tactic `decide` proved that the proposition
+  ∀ (f : Flow), f ∈ [piiToCandidate] → f.recipient = Role.interviewer
+is false -/
+#guard_msgs (substring := true) in
 #check_failure (fun (b : Bound tgt 1500 .interviewer) =>
   sendTo .interviewer b [piiToCandidate] (by decide))
 -- the interviewer's name to the interviewer: not a flow to that role either
+/-- Tactic `decide` proved that the proposition
+  ∀ (f : Flow), f ∈ [nameToCandidate] → f.recipient = Role.interviewer
+is false -/
+#guard_msgs (substring := true) in
 #check_failure (fun (b : Bound tgt 1500 .interviewer) =>
   sendTo .interviewer b [nameToCandidate] (by decide))
 

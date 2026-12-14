@@ -1,7 +1,7 @@
 # The window bound (AMEP §5.12.1, propagation window)
 
 *Independent work: not part of AMEP, not endorsed by AMEP's author, and not a work
-product of the W3C AI Agent Identity Community Group, which has not adopted AMEP.*
+product of the [W3C Agent Identity Registry Protocol Community Group](https://www.w3.org/community/agent-identity/), which has not adopted AMEP.*
 
 ## The bound
 

@@ -1,7 +1,5 @@
 import AgentActivity.Intent
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # B's acts, one goal each
 

@@ -1,7 +1,5 @@
 import AgentActivity.Val
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # The ontology: one tree per object
 

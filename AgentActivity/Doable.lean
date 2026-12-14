@@ -1,7 +1,5 @@
 import AgentActivity.UseCase
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # Safe is not enough: a delegation must also be doable
 
@@ -24,9 +22,9 @@ A delegation is checked two ways.
   itself.
 
 The second half matters. Without it, a run takes its facts as given, and a
-delegation passes even when no one it authorizes could have obtained them. The
-first d-1 did: B relied on the panel, the interviewer's level and the
-application's stage, and could read none of them.
+delegation passes even when no one it authorizes could have obtained them. A
+d-1 without `ats.read` is such a delegation: every act passes, but B relies on
+facts (the panel, the application's stage) it could not read.
 
 The first check alone is not enough. A delegation that permits nothing permits
 nothing outside its mandate, so it narrows vacuously. It is a value of
@@ -194,7 +192,7 @@ theorem d1_doable : Doable d1 tgt w0 :=
   ⟨correctRun, ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, by decide +kernel,
    by decide +kernel, by decide +kernel⟩
 
-/-- d-1 as first written, without `ats.read`: B could read none of the ATS's facts
+/-- d-1 without `ats.read`: B could read none of the ATS's facts
     it relies on (the panel entry, the interview's fields, the candidate). The
     same acts pass; the facts are not obtainable. -/
 def d1NoRead : Claims :=

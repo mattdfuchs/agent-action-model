@@ -1,7 +1,7 @@
 # AMEP delegation continuity, written out in AMEP and ARIA
 
 *Independent work: not part of AMEP or ARIA, not endorsed by their authors, and not
-a work product of the W3C AI Agent Identity Community Group, which has not adopted
+a work product of the [W3C Agent Identity Registry Protocol Community Group](https://www.w3.org/community/agent-identity/), which has not adopted
 AMEP.*
 
 This is the use case modelled in `AgentActivity/` (Lean), written out as the

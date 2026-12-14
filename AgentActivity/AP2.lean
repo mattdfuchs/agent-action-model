@@ -1,7 +1,5 @@
 import AgentActivity.Verifier
 
-set_option linter.unusedSimpArgs false
-
 /-!
 # AP2: mandates as capabilities, checked by the payment's verifiers
 
@@ -766,7 +764,7 @@ theorem role_required_never_within (au : Audit) (r : Record) (h : au.needRole = 
   · split
     · split
       · simp
-      · simp [h]
+      · simp
     · simp
 
 /-!
