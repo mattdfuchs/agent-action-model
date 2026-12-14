@@ -15,3 +15,9 @@ root = "AmepVectors"
 [[lean_exe]]
 name = "amep-runs"
 root = "AmepRuns"
+
+# The model's after-the-fact verdict on every run packet, under AMEP 0.3.9's
+# settings and the model's: `lake exe amep-runs-check` (see AmepRunsCheck.lean).
+[[lean_exe]]
+name = "amep-runs-check"
+root = "AmepRunsCheck"

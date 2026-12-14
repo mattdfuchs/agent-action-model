@@ -222,6 +222,15 @@ checked separately: there must be a run, in the world, whose every act passes
     vectors/scope-dc.tsv interop/w3c-agent-identity/delegation-continuity/keys.json`:
     7 of 7 agree. The other 16 turn on attenuation (I1), scope (I2), approval
     (I8) or independence (I10), which the decoder does not read.
+  - `Evidence.lean` and `lake exe amep-runs-check [vectors/runs]`: the model's
+    after-the-fact verdict on whole AMEP packets (several calls, their effects,
+    decisions and call statements), written from AMEP 0.3.9's evaluation
+    procedure (§10.2 to §10.5) with the model's choices as settings (`Choices`:
+    `amep039` and `model`). The revocation and validity findings are
+    `Revocation.lean`'s. Under `amep039` it agrees with AMEP on 118 of 118 runs
+    in `vectors/runs/` and on 375 of 375 calls; under `model`, 30 runs and 62
+    calls differ. It implements only the rules the runs use (not I4, I5, I8, I9,
+    budgets, limits or approvals) and flags a packet that needs one.
   - `AmepRuns.lean` and `lake exe amep-runs <outdir>`: every run of the
     comparison with AMEP, as unsigned AMEP packets: the correct run (outside
     providers, views, in-house, declared skews, facts supplied), revocation (by
