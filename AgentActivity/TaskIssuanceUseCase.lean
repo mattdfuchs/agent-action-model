@@ -5,6 +5,12 @@ import AgentActivity.CapabilityUseCase
 /-!
 # H as the gate, in the hiring scenario
 
+**In brief.** B's booking under H's capabilities. The honest run, then the task
+refused; a lost response: c2 refused, the retry replayed; an unused capability
+closed by H, then c2 allowed; a close after a lost take-up replays `completed`;
+B's forged `notExecuted` refused; the occurrence index bounded, two occurrences
+with `maxRepeat = 2`; a close signed by B or A refused, c1 still usable.
+
 B's booking at T, the calendar (`ContinuationUseCase.lean`), now under a
 capability H issues. H's mandate m-1 to A grants booking the interview slot
 `calendar:iv-1`, with the caveat that a booking needs H's capability; A's d-1

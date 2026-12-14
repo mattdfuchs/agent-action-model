@@ -4,6 +4,21 @@ import AgentActivity.CapabilityUseCase
 /-!
 # The bank account: H issues, the bank verifies
 
+**In brief.** The bank scenario through issuance, with a bank configured only
+with H's key. The honest B → A → H → A → B run is allowed once. H revokes m-1 at
+1100 while d-1 is unrevoked: requests from 1100 get nothing; a capability from
+1099 works to 1699 and not after. The relay altering the payee gets a capability
+B refuses and the bank denies under B's body; dropping yields nothing; a
+substituted answer is refused by B or the bank. The relay asking for itself
+outside m-1, an outsider naming itself, d-1s signed by B or an outsider or
+naming A as delegate, a confirmation from B, an act outside the leaf's grants
+(which the bank, checking no grant, would have allowed), and a d-1 past its
+deadline without A's confirmation are refused by H; with the confirmation, H
+issues. The relay copying B's capability and calling with it first is refused
+(holder binding), and B's call still goes through. A used nonce is dropped at
+its capability's `exp`, and a replay after that is refused by the window. The
+protocol's and H's theorems are applied to an adversarial trace.
+
 The scenario of `CapabilityUseCase.lean`: H's mandate m-1 to A, with the caveat
 that every transfer from `bank:acct-h` needs H's capability; A's d-1 to B,
 keeping it. Now B asks H for the capability through A, attaching d-1 and A's

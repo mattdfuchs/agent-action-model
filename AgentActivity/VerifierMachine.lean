@@ -4,6 +4,13 @@ import AgentActivity.Verifier
 /-!
 # The bank's verifier as a machine
 
+**In brief.** The bank's verifier as a machine (`Verifier.machine`); its runs
+and accepted attempts are `Verifier.run` and `Verifier.allowed` (`machine_run`,
+`machine_accepted`), so every theorem of `Verifier.lean` holds of the machine,
+statements unchanged. `allowed_once_by_induction` re-derives `allowed_once`,
+same statement, through the induction lemma, with `Chronological` as an
+admission.
+
 `Verifier.lean` defines the bank's check with its own `step`, `allowed` and
 `run`. Here the same verifier is a `Runtime.Machine`: the state is the pruned
 list of used nonces, the event is an attempt (call, capability, time), the

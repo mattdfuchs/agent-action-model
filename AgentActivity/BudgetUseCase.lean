@@ -3,6 +3,12 @@ import AgentActivity.Budget
 /-!
 # Budgets in the purchasing scenario
 
+**In brief.** H's $500 split to A $300 and a $200 reserve, A's to B $200 and C
+$100; over-splits refused (A, H, B's leaf, a reused id); B's overspend refused;
+the total $500 (`tree_total`). The shared total: five $100 units issued by H
+only; two spenders racing for the last two units, one succeeds and the other
+gets nothing; conservation.
+
 H's mandate carries a budget of $500 in total. **Static splitting**: H gives
 A $300 (d-A) and keeps a $200 reserve (h-reserve); A gives B $200 (d-B) and
 C $100 (d-C). Each leaf's spending is enforced by the verifier of its own

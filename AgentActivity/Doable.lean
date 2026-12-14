@@ -5,6 +5,13 @@ set_option linter.unusedSimpArgs false
 /-!
 # Safe is not enough: a delegation must also be doable
 
+**In brief.** Safe is not enough. A delegation that narrows the mandate and
+covers nothing (`dPaths`) is refused every act, in every world. The real d-1 is
+`Doable` in the concrete world, with the correct run as the witness: every act
+passes, and every fact an act relies on is one B could read under d-1
+(`Run.Obtained`). d-1 without `ats.read` passes every act and fails the second
+half.
+
 A delegation is checked two ways.
 
 - **Safe**: it cannot derive anything outside its mandate. This is `Narrows`, and

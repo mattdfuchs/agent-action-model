@@ -5,6 +5,24 @@ set_option linter.unusedSimpArgs false
 /-!
 # The protocol: the capability and the bank's check
 
+**In brief.** The protocol. The bank is a token verifier, not a policy point: a
+`Verifier` holds only its account mapping (each account with its owner's key: H
+for H's account), `maxLife`, and the used nonces with their capability's `exp`.
+It checks the capability is signed by the owner of the account it is used on
+(`owner_signed`), the body meets the pin, `nbf ≤ t < exp` and `exp − nbf ≤
+maxLife`, the caller is the capability's delegate (holder binding: without it
+the capability is a bearer token a relay could spend), the act is the
+capability's, and the nonce is unused. No mandate, caveat, chain, depth or
+revocation at the bank. Each step prunes entries whose `exp ≤ t`. The theorems
+hold for any issuing policy (premise: capabilities signed by H are ones H
+issued, an arbitrary `issued`): `only_issued` (nothing allowed without H's
+capability for that act and body), `allowed_once` (no capability allowed twice
+over a trace whose times don't go backwards, with pruning; `used_once` the
+converse at a step), `holder_bound` and `relay_refused` (only the delegate can
+exercise it), `revoked_bound` (if H issues nothing dated from `d` on, every
+allowed call is before `d + maxLife`), `step_live` and `used_bounded` (the state
+holds only live entries, of capabilities allowed in the last `maxLife`).
+
 The bank is not a policy point. H, the principal, decides whether to issue a
 capability (`Issuance.lean` gives one such policy); the bank checks a token, as
 a resource server checks an access token. This file is the protocol: what the

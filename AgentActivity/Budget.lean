@@ -5,6 +5,24 @@ set_option linter.unusedSimpArgs false
 /-!
 # Budgets: splitting a share, and a shared total
 
+**In brief.** Budgets. A per-action maximum does not bound an aggregate; a
+linear caveat ("at most $500 in total") narrows by splitting, not by
+conjunction: the children's shares sum to at most the parent's, recorded by the
+issuer at delegation time (escrow, demarcation). Kept separate from `Caveat`.
+(a) Static splitting: a budget tree of split nodes and spending leaves; each
+leaf enforced locally, from its own share and running total, with no shared
+store (`spending`). `leaves_le`, `bound_of_spends`, `spending_bound` (over any
+run, the total across the tree is within the root's budget); the issuer's check
+(`addKid`, `resplit`): `resplit_refused` (an over-split is refused),
+`leaf_cannot_split`; `resplit_ok`, `build_ok`, `chain_bound` (splitting composes
+down the chain: every tree the issuer builds stays within the root's budget).
+(b) A shared total: the budget issued as units, linear facts in the store; a
+spend consumes the units it names, all or none (`shared`). For any store meeting
+`StoreContract`: `contract_wf`, `conservation_of_meets` (issued = available +
+consumed, from the contract alone), `shared_bound` (no unit spent twice, spent
+at most issued, conservation). The bound is conditional on the store's contract
+(linearizability).
+
 A per-action maximum does not bound an aggregate: "at most $500 per transfer"
 says nothing about how many transfers. Caveats that are **duplicable** ("the
 payee is in this set") narrow by conjunction: a child keeps the parent's and

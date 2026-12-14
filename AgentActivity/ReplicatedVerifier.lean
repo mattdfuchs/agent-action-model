@@ -6,6 +6,18 @@ set_option linter.unusedSimpArgs false
 /-!
 # Replicated verifiers: single use through one shared store
 
+**In brief.** The bank as several replicas, each checking tokens statelessly
+(`Verifier.Valid`), with single use recorded as the consumption of a linear
+fact, the capability's use (nonce and expiry), in one shared store; the
+environment routes each attempt to a replica (`replicated`). `accepted_once`,
+`accepted_caps_once` (for any store meeting `StoreContract`, no capability
+accepted twice across replicas), `accepted_valid`; `perReplica_double_accept`,
+`perReplica_not_once` (with a used set per replica, two replicas each accept the
+same capability: a decided counterexample), `replicated_single_accept`;
+`replicated_refines` (with the sequential store, a chronological trace and
+nonces fresh within a capability's lifetime, the replicas allow exactly what the
+single `Verifier` allows, whatever the routing).
+
 The bank runs several replicas of its verifier. Each checks a token as
 `Verifier.lean` does, statelessly (`Verifier.Valid`: the owner's signature, the
 pin, the window, holder binding, the act), except for single use. Single use

@@ -3,6 +3,19 @@ import AgentActivity.Capability
 /-!
 # The bank account: approval as a one-time capability, in a scenario
 
+**In brief.** H, A, B and the bank. d-1 dropping the caveat, or naming A, fails
+`Narrows`; the honest payment is allowed; a replay, a changed payee, amount or
+unit, a capability signed by A (whose key is an `approver` key) or by B, an
+expired or not-yet-valid one, one presented by A, and one on a revoked chain are
+refused; a capped capability allows a smaller debit once; on an adversarial
+trace only the honest calls get through. With the capability under d-1 (depth
+0): H's confirmation of m-1 and A's of d-1 allow; an expired one, one from the
+wrong party, one over the lifetime bound, or one bound to another use is
+refused; a deadline on d-1 waives its confirmation before it; a d-1 B signed
+itself is not linked. After H revokes m-1 at 1100, a capability issued just
+before is allowed up to its end and nothing from 1700 on (the exposure window);
+likewise for d-1.
+
 H, the principal, gives A a mandate m-1 that includes paying from H's account
 `bank:acct-h`, under the caveat that every transfer needs a one-time capability
 from H. A delegates the payment to B with d-1, which keeps the caveat. To pay a

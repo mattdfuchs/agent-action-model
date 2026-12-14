@@ -4,6 +4,17 @@ import AgentActivity.AmepJson
 /-!
 # Judging whole runs after the fact: AMEP 0.3.9's evaluation over full packets
 
+**In brief.** The model's after-the-fact verdict on whole AMEP packets (several
+calls, their effects, decisions and call statements), written from AMEP 0.3.9's
+evaluation procedure (§10.2 to §10.5) with the model's choices as settings
+(`Choices`: `amep039` and `model`). The revocation and validity findings are
+`Revocation.lean`'s. Under `amep039` it agrees with AMEP on 118 of 118 runs in
+`vectors/runs/` and on 375 of 375 calls; under `model`, 30 runs and 62 calls
+differ (why that is not the 41 recorded disagreements: see
+`vectors/runs/README.md` and `AmepRunsCheck.lean`). It implements only the rules
+the runs use (not I4, I5, I8, I9, budgets, limits or approvals) and flags a
+packet that needs one.
+
 `Revocation.lean` judges one invocation's revocation evidence (I6, I7, the
 validity window of I2). This module judges a whole AMEP packet as a verifier
 does after the fact: every invocation in packet order (§10.2), then decision

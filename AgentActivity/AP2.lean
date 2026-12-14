@@ -5,6 +5,35 @@ set_option linter.unusedSimpArgs false
 /-!
 # AP2: mandates as capabilities, checked by the payment's verifiers
 
+**In brief.** Google's Agent Payments Protocol (AP2) v0.2, our reading of
+`google-agentic-commerce/AP2` at `e1ea56d` (not endorsed by its authors). v0.2
+has Checkout and Payment Mandates, each open (user-signed constraints plus the
+agent's key in `cnf`) or closed (bound to the merchant-signed `checkout_jwt` by
+`checkout_hash` / `transaction_id`); v0.1's Intent and Cart Mandates are gone.
+The Merchant checks the Checkout Mandate, the Credential Provider and the
+Merchant Payment Processor the Payment Mandate; the MPP's token check is the
+bank of `Verifier.lean`, unchanged, on a translation (instrument as account, the
+closed mandate's body as an exact pin, the checkout id as nonce). AP2's
+constraints are new caveat forms in `Intent.lean` (`memberOf`, `amountRange`,
+`lineItems`, the last a perfect matching, AP2's max-flow rule); unknown ones
+fail. `paid_only_with_mandate`: every payment on the user's instrument is bound
+to the merchant's own signed checkout and was signed by the user (direct) or
+lies within the user's open mandates, exercised by the agent their `cnf` names,
+before their `exp` (autonomous); with the cart join (ours: AP2 states no rule
+that the Payment Mandate's payee and amount are the checkout's) every payment
+constraint holds of the merchant's cart. `paid_once`, `stop_signing_bound` (AP2
+has no revocation: once the user stops signing at `d`, nothing is paid from `d +
+maxLife` on). The rejection-receipt rule is the agent's, not a verifier's:
+`signer_at_most_one` for the agent's deterministic signer. Receipts after the
+fact (OpenID AIIM case 7): `afterwards` gives "within" only with a Success
+Payment Receipt from a processor other than the merchant, for this checkout
+(`within_needs_processor`); the merchant's alone is "not established"
+(`merchant_only_not_established`); and, since neither receipt nor mandate names
+the payee's role, "within" is unreachable when the role is required
+(`role_required_never_within`). A closing note maps AP2 to the model and AMEP
+and lists what AP2 leaves out (revocation and the `d + L` bound, delegation
+chains, standing).
+
 Our reading of Google's Agent Payments Protocol (AP2) **v0.2**, as published in
 `google-agentic-commerce/AP2` at commit `e1ea56d` (2026-04-29; release v0.2.0,
 2026-04-28): `docs/ap2/specification.md`, `agent_authorization.md`,

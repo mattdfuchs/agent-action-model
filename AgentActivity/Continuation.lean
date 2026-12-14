@@ -4,6 +4,30 @@ import AgentActivity.Ontology
 /-!
 # Attempts and continuations
 
+**In brief.** Attempts and continuations. The target's attempt contract
+(`AttemptContract`), for any target: a take-up only in the capability's window
+and with no live earlier take-up of the nonce; a retry in the window answered
+with a replay, not refused; a replay a true statement about the earlier take-up;
+a take-up reports its effect truthfully, or `unknown` (consume and execute not
+atomic). The fencing close (`TEv.close`): with a record, it replays it; with
+none, the target keeps a tombstone and answers `notExecuted`, and the nonce is
+never taken up afterwards (records and tombstones kept while a call under the
+nonce could still be taken up). `target` meets it (`target_meets`).
+`take_up_once` (the effect executes at most once per capability),
+`retry_same_attempt` (a retry is a replay of the original outcome, or refused),
+`fence_holds` (a fenced nonce is never taken up) and `notExecuted_no_effect` (a
+`notExecuted` about a nonce means no take-up of it with the effect, before or
+after). The world (`world`): target, fact store and gate. The target's answer
+becomes the performer's outcome fact (X17; standing: the performer only), linear
+when `completed`. A new attempt for a task is allowed only once every earlier
+one is closed by the performer's `notExecuted` (a hold); a continuation needs
+the performer's `completed` for an attempt of its task, and consumes it if it is
+a consuming one. Theorems over arbitrary traces: `cont_after_success` and (with
+the target meeting its contract and no post signed as the performer)
+`cont_after_execution`; `held_blocks`, `fresh_attempt_held`,
+`release_by_performer`; `consume_once_world`; `world_target_trace` and
+`world_take_up_once`; `world_conservation`.
+
 A **continuation** is a downstream action conditioned on an upstream outcome:
 send the interviewer the résumé once T has booked the interview; release the
 goods once the bank has made the transfer. Two things can go wrong that single

@@ -3,6 +3,12 @@ import AgentActivity.Revocation
 /-!
 # Revocation in the scenario
 
+**In brief.** The scenario's m-1 and d-1 with status services. A status as of
+the call is stale for T's later booking; revoking m-1 between the call and the
+booking is violated, or unresolved on silent clocks, or preserved inside a 60 s
+window; and the three cases AMEP's vectors miss: revoking d-1, a status from a
+key with no standing, and stale vs unfetched vs failed.
+
 m-1 (H's mandate to A, issued by the authority) and d-1 (A's delegation to B,
 signed by H) each name a status service. B's call i-4 is at 1500 s, signed by
 B's host; T's booking (its effect) at 1501 s, observed by the calendar. Each key

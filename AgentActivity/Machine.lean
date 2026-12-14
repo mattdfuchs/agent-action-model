@@ -1,6 +1,22 @@
 /-!
 # The runtime contract: machines, runs, invariants, contracts
 
+**In brief.** The runtime contract. A `Machine` has an initial state, a pure
+`decide : S → E → O` and an `update : S → E → S`, kept apart: the decision over
+a snapshot is what a policy can express; the update, and its happening in the
+same step as the decision (atomicity), is the runtime's contract. `run` and
+`trace` over a list of events: environment nondeterminism (a lost response, an
+unknown outcome, an adversary) is the trace, and an environment assumption is an
+admission predicate (`AdmittedFrom`). One induction lemma (`induction`,
+`induction₀`): an invariant over the state and the history of decisions,
+preserved by every admitted step, holds after every admitted run (`run_inv`,
+`reachable_inv` for state invariants). A runtime element's guarantee is a
+`Contract` (for each event and the history before it, the acceptable outputs);
+`Meets` says a machine meets it on every trace, `meets_of_inv` proves it by an
+invariant, and theorems are stated for any machine meeting the contract. `prod`:
+two machines on shared events, with run, trace, invariants and contracts carried
+through the projections.
+
 A policy decides; a runtime keeps state. A policy language expresses a pure
 decision over a snapshot passed in; it cannot provide the snapshot, apply the
 update, or make the read and the write one step. Once decisions depend on what

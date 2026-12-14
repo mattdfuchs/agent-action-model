@@ -5,6 +5,30 @@ set_option linter.unusedSimpArgs false
 /-!
 # Revocation: liveness of the chain (AMEP 0.3.9 §5.12, I6)
 
+**In brief.** Liveness of the chain, after AMEP 0.3.9 §5.12 (I6, I7): signed
+revocations and statuses, effect times as well as the call's, the propagation
+window, the clocks of different operators (an order resting on the default bound
+is held open within what the keys could still declare), status dating against
+the skews, the root grantor's standing (§5.12.4), and, new in 0.3.9, standing to
+revoke (§5.12.5: a revocation or status counts only from a key the target or the
+key set names, or one controlled by a grantor on the chain or by the root
+principal), standing required by the key set, a body's record signed by a group
+against its threshold (§12.5.2), and lookup records that never satisfy rule 3
+(§5.12.6). Must-staple and revocation logs are not modelled. The chain itself is
+checked (`chainVerified`, §10.2 steps 1–2: it leads to a root, and each node is
+signed by a known key with a role that may sign it), unresolved (I7) otherwise.
+The verdict follows the verifier's step order, with deferred findings
+(`findings`, `settle`). Two extensions, off in AMEP's verdict: a status counts
+only if signed by the service the node names (`statusService`), and a stale, an
+unfetched and a failed-fetch status are told apart (`statusReasons`).
+`pep_prevents`: if the PEP verified the chain, and the packet's only revocation
+evidence is the PEP's statuses, none revoked, each from a signer with standing
+and fresh for every action, the verdict is neither violated (I6) nor unresolved
+(I7). `honest_no_I6`: if every reported time is within its key's declared skew,
+each action is at most `L` after a revocation in true time, and the node's
+window exceeds `L + 2(ε_revoker + ε_actor)`, the verdict is neither violated nor
+unresolved on I6.
+
 Just enough of an AMEP packet to decide whether the authority an invocation
 relies on was live when it was used: the chain's nodes, signed revocations and
 statuses, the times of the invocation and of each of its effects, and the key

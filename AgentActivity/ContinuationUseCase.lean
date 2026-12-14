@@ -4,6 +4,16 @@ import AgentActivity.UseCase
 /-!
 # Continuations, in the hiring scenario
 
+**In brief.** B's booking at T as the upstream, sending the résumé link (reads)
+and booking a room (consumes) as continuations. The honest run; a lost response
+holds the downstream; a retry with the same nonce gets the original outcome with
+no second execution; a new capability while the first is unknown is refused; a
+forged outcome fact from B is refused; two room bookings race and one wins; a
+hold released by T's `notExecuted` allows a fresh attempt; read-back establishes
+the outcome; T's call statement `s4` is the outcome fact (`failedAfterEffects`
+maps to `unknown`). `cont_after_booking`, `booked_once_per_capability`,
+`one_room`.
+
 The upstream action is B's booking at T, the calendar (`step10` of
 `UseCase.lean`): task `book:iv-1`, performed by `calendar`, under a capability
 with nonce `cap-1` and window end 2000. Its outcome statement is the fact the

@@ -3,6 +3,17 @@ import AgentActivity.Machine
 /-!
 # Facts as tokens, and the linear store
 
+**In brief.** Facts as tokens: id, issuer, kind (persistent or linear), payload;
+`Standing` says who may issue what. The linear store (`store`) is a machine:
+issue with standing and a fresh id, read, atomic test-and-consume.
+`conservation` (and `conservation_run`): issued linear = available + consumed.
+`read_any_times`, `consume_refused_after`, `consume_once` (no id consumed twice
+over any trace), `persistent_not_consumable`, `issued_with_standing`. The
+premise: the store is one machine whose steps are atomic; a real store shared by
+verifiers must be linearizable with respect to it. Stated observably as
+`StoreContract`: `store_meets`, and `consume_once_of_meets` for any store
+meeting it.
+
 A dependency between decisions (a continuation that needs an upstream outcome,
 an obligation and its discharge, a budget share) is a fact. Here a fact is a
 token: an id, its issuer, its kind and its payload.

@@ -5,6 +5,18 @@ set_option linter.unusedSimpArgs false
 /-!
 # B's acts, one goal each
 
+**In brief.** Roles as predicates (`Role.Holds`, `Bound`); tool contracts
+(`Contract`, `CallOk`, `Conforms`); one goal per act: `CanSetInterviewer`,
+`CanRead` (owned, or through views), `CanOffer`, `CanBook`, and the
+interviewer's `CanOpenResume`. The slot is checked against the grant's caveats
+(`SlotOk`); `slot_meets_task` shows that under any delegation from `mandate t`
+an accepted slot meets the task's window and length. The PEP checks the call B
+sends (`args`) rather than building it: `RefsOk` requires each argument to equal
+the fact the contract binds it to (X5), and `checked_call_is_built` shows an
+allowed booking is exactly the call the facts determine. After the booking,
+`Performed` checks T's call statement (AMEP §5.14): completed, from T, with
+exactly the arguments the PEP sent (X8).
+
 Each act B performs under delegation d-1 has a goal the PEP checks: the action
 is granted, the resource is covered, every fact the act relies on is signed by
 the right source at exactly the right place and is fresh, and the values satisfy

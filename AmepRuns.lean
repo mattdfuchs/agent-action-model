@@ -3,6 +3,18 @@ import AgentActivity.HiringRun
 /-!
 # `amep-runs`: the hiring runs as AMEP packets, for the comparison with AMEP
 
+**In brief.** Every run of the comparison with AMEP, as unsigned AMEP packets:
+the correct run (outside providers, views, in-house, declared skews, facts
+supplied), revocation (by H with and without views, by Acme without standing, in
+flight on one clock, across operators, with skews and with and without a window,
+at the call with worst-case clocks and windows of 3 s and 3.001 s), who signs
+d-1 and who acts, and the four swapped arguments; each with no PEP and with the
+PEP under `model` and `amep039`, refusals left out or recorded by the gate, and
+confirmed by the tool's operator. One directory per key set (`saas`, `in-house`,
+`separate-operators`, `clocked`, `declared`) with its `keys-model.json`, and
+`manifest.json`: each packet's Lean expression and the PEP's decision on each
+call, with the checks a refused call failed.
+
     lake exe amep-runs <outdir>
     lake exe amep-runs --cg <outdir>
 

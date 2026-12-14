@@ -6,6 +6,67 @@ import AgentActivity.AmepJson
 /-!
 # The hiring run as a machine, and the evidence it leaves
 
+**In brief.** The hiring flow as a run. A machine whose events are m-1, d-1,
+revocations, B's invocations and the performers' executions; its PEP decides
+each invocation with the chain checks and the act's goal. Runs can have no PEP
+(a subverted B). `evidence` maps a trace to the AMEP packet it leaves (chain,
+invocations, effects, revocations; facts and the other extensions not yet), and
+the packet is decoded with `AmepJson` and judged by the revocation model: the
+correct run is preserved; d-1 revoked before the booking is refused by the PEP
+(preserved), and with no PEP is `violated` (I6); d-1 revoked between the call
+and T's execution is `violated` (I6) on one shared clock with every party
+honest. With per-key clocks: unresolved (I6) when the keys are different
+operators' and no window is declared, and preserved `within_window` with a
+window over `L + 2(ε + ε)`; the bound is tight (a window of exactly that is
+unresolved). `pep_latency_order`: with the PEP on and T executing within `L` of
+the call, in every run whose times do not run backwards, every forwarded call is
+no later than any revocation of its chain and every execution at most `L` after
+it. The packets were signed with the test-key derivation of AMEP's vectors and
+run through AMEP's Python and npm verifiers at 0.3.7, 0.3.8 and 0.3.9: the 0.3.9
+verifiers agree with `expect` on all 118, and the 0.3.7 and 0.3.8 verifiers
+differ only on Acme's revocation of d-1, which they count and 0.3.9 sets aside
+(recorded per run as `model.expect_0.3.7_0.3.8`). Who may sign a delegation
+(strict X15 under X13: the key resolves to the parent's holder or the root
+principal) and who may act (X16) are in the PEP, and `pep_calls_ok` proves them
+of every forwarded call in every run. d-1 signed by H or A is allowed; by B, by
+Acme's issuing key (m-1's `issuer`) or by the folder's `issuer-1` (no
+controller) refused. AMEP 0.3.9 agrees on B (`violated` I1) and admits the other
+two (§5.5 rule 1 admits the root issuer, and skips keys with no controller); the
+case each way is set out in the file ("Should X15 admit the root mandate's
+issuer?"). With `Deployment.gate` the PEP records its decisions, bound to the
+call and chain (AMEP 0.3.9 §5.13.2), and a `not_executed` statement for each
+refused call; AMEP still judges the refused attempt's authority (`violated` I1
+or I6 beside the deny). H has standing to revoke d-1 under 0.3.9 (a guard checks
+the revocation counts); a revocation signed by Acme's issuing key has none (Acme
+is m-1's `issuer` but signed nothing on the chain), so 0.3.9 sets it aside and
+the executed booking is preserved, while the run model's PEP still refuses it.
+**Core and profiles.** The PEP is `core ∧ profile`. The core is what no
+deployment may drop (narrowing to a mandate, the claims presented, no node
+revoked by a signer with standing, the act's goal, so every substitution, the
+actor as holder, and the loosest signer rule any profile may choose). A
+`Profile` is an organisation's choices on top: who may sign (root issuer, keys
+that resolve to nobody), whether the actor's key must resolve, whether any
+revocation is honoured, whether reads must name their records (X9), and the
+deployment's obligations (gate, independent observers, declared skews, the
+window rule; `Profile.admits`). A field can only add a check. `pep_calls_ok` and
+`pep_latency_order` hold for every profile; `forwarded_mono`: a stricter profile
+forwards a subset on every trace. `model` (the model's choices) and `amep039`
+(AMEP 0.3.9's) are not ordered; `profileDiff` lists every call on the scenario
+runs where they differ: reads through a view, d-1 signed by the root issuer or
+an unresolvable key, and a revocation without standing. The profile's name is
+written into the root mandate as `x-profile` (an extension member AMEP ignores),
+a proposal for how a verifier would learn which rules apply. **Refused
+substitutions.** Four calls B could make with the real signed facts (an
+interviewer not on the panel, another employee's calendar, another slot than the
+candidate chose, the interviewer of another interview), each refused by the core
+under every profile. With no PEP, AMEP sees the two that change the resource
+(`violated` I2, as the model's `scopeFindings` reads the packet) and not the two
+that change only an argument (`preserved`): AMEP has no member that ties an
+argument's value to the signed facts it should equal, so a swap that changes
+only an argument passes; the model refuses the call. With `Deployment.facts` the
+invocations carry the arguments and the facts as extension members (`x-call`,
+`x-facts`), which AMEP ignores.
+
 `UseCase.lean` checks B's acts one at a time: each input passes its goal
 (`CanSetInterviewer`, `CanRead`, `CanOffer`, `CanBook`), and each substitution is
 refused. Nothing there happens in time. This file puts the acts in a **run**: a

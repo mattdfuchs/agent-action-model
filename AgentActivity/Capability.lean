@@ -6,6 +6,32 @@ set_option linter.unusedSimpArgs false
 /-!
 # Approval as a one-time capability from the principal
 
+**In brief.** Approval as a one-time capability from the principal. A grant
+carries `Caveat.capability H action resource`: that act is usable only through a
+capability signed by H, the root principal (`Narrows` keeps the caveat, so no
+delegation drops it or changes H). The `Capability` is a single-use delegation
+from the root: one action, one resource, a pin on the body (exact, or capped:
+payee and unit, amount at most a maximum), a short `nbf`-`exp` window, depth 0,
+a nonce; it does not count against the depth of the grant it hangs from (it
+travels with that grant). The PEP here (`Pep.step`) is the check-at-both
+alternative, not the adopted bank (that is `Verifier.lean`): it holds the
+mandate and allows a call only if the chain is linked from the mandate (each
+element narrowing the one before and signed by its delegate or the principal,
+X15), the signer has standing (is the party the caveat names, not merely an
+`approver` key), the body meets the pin, the call is inside the window, the
+chain is unrevoked, and the nonce is unused; allowing consumes it.
+`allowed_inject`: whatever calls, delegations and capabilities subverted agents
+send, every allowed transfer presented its own capability issued by H, whose pin
+the body meets. `valid_used_once` is the converse. Both hold for any `unrevoked`
+check. `Pep.confirming` makes that check from confirmations: an element's signer
+states it is unrevoked from `asOf` until `till` (exclusive), for one use, with a
+lifetime within the PEP's bound; a chain element may carry a deadline before
+which it needs none; a capability is its signer's confirmation of its parent.
+`revoked_root_bound` and `revoked_link_bound`: once H revokes m-1 (or an honest
+A revokes d-1) at `d`, nothing relying on it is allowed from `d + maxLife` on,
+whatever the subverted agents send. Safety only; clocks are shared. A closing
+note maps the capability to AMEP 0.3.5's ApprovalBinding (§5.10).
+
 A grant that moves money should not be usable on the agents' word alone: a
 subverted A, or a subverted B, holds the grant and can call the bank with any
 body it likes. Two pieces close that.

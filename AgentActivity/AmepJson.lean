@@ -4,6 +4,20 @@ import AgentActivity.Revocation
 /-!
 # Reading AMEP's vectors into the revocation model
 
+**In brief.** The mechanical check. Decodes AMEP's vector files into the
+revocation model, runs the verdict on each vector `vectors/scope.tsv` puts in
+scope (96 at v0.3.9: the 40 above, five validity-window vectors, 25 new in 0.3.8
+on the default bound's reach, status dating and the root grantor's standing, 21
+new in 0.3.9 on standing to revoke, groups, standing required by the key set and
+lookup records, the unversioned standing vector now that `amep_version` is read,
+and four decided by the chain check: a forged mandate, no mandate, a mandate
+minted by a host key, a missing parent), compares it with the vector's own
+`expect`, and checks each hand translation against the decoded packet: 96 of 96
+agree. An optional third argument names the key set, for suites that carry their
+own. Signatures are not verified (an object with a `proof` counts as signed);
+times may be numbers or RFC 3339. To get the vectors at the pin: `git -C <amep>
+archive v0.3.9 vectors | tar -x -C <dir>`.
+
 A mechanical translation of an AMEP conformance vector (stafordtituss/amep,
 `vectors/`) into `Revocation.Packet`, and of its `expect` member into the
 outcome to compare. It replaces the hand translation in `RevocationVectors.lean`

@@ -3,6 +3,18 @@ import AgentActivity.AP2
 /-!
 # AP2, in a scenario
 
+**In brief.** U, SA and `merchant_1`. Human present: paid once; a replay, a
+changed cart, another agent, an agent-signed Payment Mandate and an expired one
+refused; without `cnf` the closed mandate is a bearer token. The spec's
+line-items example. Human not present: within the open mandates paid; over the
+cap, wrong merchant, unacceptable or extra item, after `exp`, an unknown
+constraint, a malformed or mismatched open mandate and another agent refused; a
+checkout the agent signed refused, and a Payment Mandate under the cap for a
+cart over it paid without the join and refused with it. Two checkouts under one
+open mandate are both paid; the agent's signer releases the second only after a
+rejection receipt. Receipts: within, not established (merchant only, merchant as
+processor, Error, another checkout), outside (another payee or amount).
+
 User U (key `U`) has one card, `card-1`, with a Credential Provider; U's
 shopping agent SA (key `SA`) buys a pair of shoes from `merchant_1` (key `M`),
 whose processor is `MPP`. Another agent, SA2, and a second merchant,

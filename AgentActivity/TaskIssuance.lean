@@ -6,6 +6,20 @@ set_option linter.unusedSimpArgs false
 /-!
 # The gate is H: holds per task, at issuance
 
+**In brief.** The gate is H, at issuance. A task is the pinned content (mandate,
+action, resource, pin) and an occurrence index below `maxRepeat`, assigned by H.
+H issues (`issueT`: `issue`'s decision and the task rule) only if every
+capability it issued for the task is closed by the performer's `notExecuted` in
+its view (standing: the performer only). H closes an unused capability with a
+close it signs; the target is reached only by the issuer's close. The world
+(`hworld`): H and the target. Theorems over arbitrary traces (target meeting its
+contract, nobody signing as the performer): `h_gate_held`, `index_refused`,
+`task_effect_once` (one effect per task across all its capabilities),
+`content_effects_bounded` (at most `maxRepeat` per content),
+`closed_by_performer`, `relay_cannot_open`, `close_only_by_issuer`,
+`relay_cannot_fence`, `close_refused`; `issueT_issue` and `world_issued`
+(`issueT` only narrows `issue`, so `Issuance`'s theorems carry over).
+
 Single use is per capability. If B's call under capability `c1` (nonce `n1`)
 loses its response and B gets a fresh capability `c2` (nonce `n2`) for the same
 act, the target sees a new nonce and performs the effect twice. So holds must

@@ -5,6 +5,32 @@ set_option linter.unusedSimpArgs false
 /-!
 # Issuance at the principal: H's policy
 
+**In brief.** H's policy, one example. H's decision is a function, `issue :
+Issuer → IssuerState → Request → Option Capability`. A `Request` carries the
+requester, the exact act and pin, the chain below m-1 down to the requester, the
+confirmations of its elements, and a nonce they are bound to. H issues only if
+m-1 is unrevoked, the chain is linked from m-1 (X15), the leaf's delegate is the
+requester, the leaf permits the act (a grant covers it, H has standing under its
+caveats, the window ends within its expiry; no depth condition), and each
+element is dependable or confirmed by its signer. The capability always hangs
+from m-1, goes to the requester, lasts at most `maxLife`, and records the chain
+checked (`Capability.checked`) for the auditor. The bank sees no chain: A's
+delegation never reaches a third organization, and only H enforces the leaf. A
+is an untrusted relay (`Relay`, `round`): it may drop, alter or substitute
+requests and answers, but not sign as H; B checks the answer matches its ask
+(`Request.Matches`) and calls with its own body. The theorems, over the
+verifier: `traced_authority` (every allowed transfer was issued by H for a
+request whose chain is linked from m-1 to the caller, whose leaf permits the act
+and whose pin the body meets), `honest_gets_asked` (whatever the relay does,
+honest B's transfer carries B's body under a capability H issued for B's act and
+pin), `issue_none_of_revoked` and `revoked_at_issuance` (once H revokes m-1 at
+`d`, `issue` returns nothing from `d` on, so nothing is allowed from `d +
+maxLife` on, whether or not A revokes d-1 and whatever A does as relay),
+`relay_cannot_escalate` (every allowed transfer is exactly what an honest relay
+would have produced from a request H grants). Authenticating the requester and
+recording request nonces are recommendations for H, not protocol. Delegated
+issuing (C) would be another policy with its own theorems; not built.
+
 H is the decision point; the bank is a token verifier (`Verifier.lean`). This
 file is one policy for H: how H decides to issue a capability. The protocol's
 theorems (`Verifier.lean`) hold for any policy; the theorems here are about
