@@ -8,8 +8,10 @@ Mandate Evidence Protocol), with 19 proposed extensions (X1–X19), and onto ARI
 This is an independent project. It is not part of AMEP or ARIA, is not endorsed
 by their authors, and is not a work product of the W3C
 [Agent Identity Registry Protocol Community Group](https://www.w3.org/community/agent-identity/),
-which has not adopted AMEP. The extensions X1–X19 are proposals; they are not
-part of AMEP. AMEP™ is a trademark of Staford Titus Selvaraj.
+which has not adopted AMEP. The extensions X1–X19 are this model's proposals.
+AMEP has since adopted three of them, credited to this model: X11, X15 and X16
+(release 0.3.6), and X8 in part (0.3.7). The others are not part of AMEP.
+AMEP™ is a trademark of Staford Titus Selvaraj.
 
 ## The scenario
 
@@ -215,7 +217,13 @@ revision that introduced a rule; every rule cited is in force at 0.3.9.
 The extensions X1–X19 (typed schemas, full paths, signed facts, fact
 references, role-relative flows, caveats, views, signer identity, who may sign a
 delegation, the actor's own signature, and others) are listed with their
-reasons and their place in the Lean in `aria-amep.md` §1.
+reasons, their place in the Lean and their status in AMEP in `aria-amep.md` §1.
+AMEP 0.3.6 adopted X11 (the recipient class `self`, §5.1.2 and §19.4), X15 (who
+may sign a delegation, §5.5 rule 1, in a looser form: it also admits the root
+mandate's `issuer`, and skips the check where the key set names no controller)
+and X16 (the actor is the holder of the node it cites, §5.5 rule 2; the actor's
+own signature, `actor_proof`, §5.8.4). AMEP 0.3.7 took X8's reading of what a
+`completed` call statement asserts as a clarification of §5.14.
 
 The model and AMEP differ in three ways:
 - **Runtime vs after the fact.** The model's PEP decides each call before it is
@@ -290,7 +298,8 @@ nothing here is a CG work product.
   evidence, I8 approval binding, I9 self-protection, I10 observer
   independence, I11 no orphan effects. A verdict is `preserved`, or `violated`
   or `unresolved` with the invariant concerned.
-- **X1–X19**: the extensions to AMEP this model proposes (`aria-amep.md` §1).
+- **X1–X19**: the extensions to AMEP this model proposes (`aria-amep.md` §1);
+  X11, X15, X16 and part of X8 are now in AMEP.
 - **Views** (X9): a delegation's restriction of a referenced record to some of
   its fields, so that B can read the interviewer's free time and nothing else.
 - **Profile, settings**: the choices an organisation makes on top of the core
